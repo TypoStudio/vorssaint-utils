@@ -32,6 +32,7 @@ struct MetricsTests {
                 PastePlainTests.run(suite)
                 ThumbnailCacheTests.run(suite)
             }),
+            ("fork", { ForkFeatureTests.run(suite) }),
             ("pointer-input", {
                 PointerOnDisplayContract.run(suite)
                 PointerInputFeatureTests.run(suite)

@@ -66,8 +66,14 @@ final class ClipboardHistoryService: ObservableObject {
     }
     /// The highlighted entry itself, not its row: a copy arriving while the
     /// window is open inserts above it, and a position would then point at
-    /// a different entry than the one Return is about to paste.
+    /// a different entry than the one Return is about to paste. A snippet's
+    /// ID while a snippet is what is highlighted.
     @Published private(set) var quickSelectionID: UUID?
+    /// Text kept on purpose, under a name. Read once here rather than on every
+    /// keystroke of a search: the list is short and the search asks for it on
+    /// every render.
+    @Published private(set) var snippets: [ClipboardSnippet] = ClipboardSnippetStore.decode(
+        UserDefaults.standard.data(forKey: DefaultsKey.clipboardSnippets))
     @Published private(set) var quickSelectionIsVisible = false
     @Published private(set) var quickWindowPresentationID = UUID()
     @Published private(set) var quickPreviewPresented = UserDefaults.standard.bool(
@@ -511,6 +517,41 @@ final class ClipboardHistoryService: ObservableObject {
         filteredEntries(matching: quickQuery)
     }
 
+    /// The saved snippets worth offering for what was typed. Only ever while
+    /// searching: an empty field is the history and nothing else, the way it
+    /// has always been.
+    /// The card shelf has no room for them, so they stay a list-only row.
+    var filteredQuickSnippets: [ClipboardSnippet] {
+        guard quickLayout == .list else { return [] }
+        return ClipboardSnippetStore.matching(quickQuery, in: snippets)
+    }
+
+    /// Snippets first, then the history. One cursor over both, so the arrow
+    /// keys, Return and the numbered shortcuts never have to know which of the
+    /// two lists they are in.
+    private var quickSelectionOrder: [UUID] {
+        filteredQuickSnippets.map(\.id) + filteredQuickEntries.map(\.id)
+    }
+
+    /// The snippet under the cursor, or nil whenever the cursor has moved past
+    /// them into the history. With nothing highlighted yet, or a highlight
+    /// that left the results, the first row stands in, and the snippets come
+    /// first.
+    var selectedQuickSnippet: ClipboardSnippet? {
+        let matching = filteredQuickSnippets
+        guard !matching.isEmpty else { return nil }
+        if let snippet = matching.first(where: { $0.id == quickSelectionID }) { return snippet }
+        if filteredQuickEntries.contains(where: { $0.id == quickSelectionID }) { return nil }
+        return matching.first
+    }
+
+    func setSnippets(_ list: [ClipboardSnippet]) {
+        let cleaned = ClipboardSnippetStore.sanitized(list)
+        snippets = cleaned
+        UserDefaults.standard.set(ClipboardSnippetStore.encode(cleaned),
+                                  forKey: DefaultsKey.clipboardSnippets)
+    }
+
     var selectedQuickEntryID: UUID? {
         selectedQuickEntry?.id
     }
@@ -519,9 +560,13 @@ final class ClipboardHistoryService: ObservableObject {
         quickBatchEntries.count
     }
 
+    /// Nil while a snippet is what is selected, which is what keeps pinning,
+    /// deleting and batch-selecting off a row that is none of the history's
+    /// business.
     var selectedQuickEntry: ClipboardHistoryEntry? {
         let matches = filteredQuickEntries
-        return matches.first { $0.id == quickSelectionID } ?? matches.first
+        if let entry = matches.first(where: { $0.id == quickSelectionID }) { return entry }
+        return selectedQuickSnippet == nil ? matches.first : nil
     }
 
     func isQuickBatchSelected(_ entry: ClipboardHistoryEntry) -> Bool {
@@ -645,12 +690,43 @@ final class ClipboardHistoryService: ObservableObject {
     }
 
     func copyQuickEntry(at index: Int) {
+        let matching = filteredQuickSnippets
+        if matching.indices.contains(index) {
+            copyQuickSnippet(matching[index])
+            return
+        }
         let matches = filteredQuickEntries
-        guard matches.indices.contains(index) else { return }
-        copyQuickEntry(matches[index])
+        let offset = index - matching.count
+        guard matches.indices.contains(offset) else { return }
+        copyQuickEntry(matches[offset])
+    }
+
+    /// Pastes a snippet's text the way an entry's is pasted, and leaves the
+    /// history alone: a snippet is not something that was copied, so counting
+    /// it as a use would reorder rows nobody touched.
+    func copyQuickSnippet(_ snippet: ClipboardSnippet) {
+        let target = pasteTargetApp
+        let presentation = quickWindowPresentationID
+        hideHistoryWindow()
+        pasteTargetApp = nil
+        let value = snippet.value
+        guard !value.isEmpty else { return }
+        GeneralPasteboardAccess.shared.async({ () -> Int in
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(value, forType: .string)
+            return NSPasteboard.general.changeCount
+        }, then: { [weak self] changeCount in
+            self?.pasteIntoPreviousApp(target, presentation: presentation, changeCount: changeCount)
+        })
     }
 
     func copySelectedQuickEntry() {
+        // A snippet answers Return before the history does, since it is what
+        // the cursor is actually on when one is selected.
+        if let snippet = selectedQuickSnippet {
+            copyQuickSnippet(snippet)
+            return
+        }
         let selectedEntries = quickEntriesForPrimaryAction()
         guard !selectedEntries.isEmpty else { return }
         if selectedEntries.count == 1 {
@@ -699,15 +775,15 @@ final class ClipboardHistoryService: ObservableObject {
         // Out of the way while the keys drive, back at the first real move.
         NSCursor.setHiddenUntilMouseMoves(true)
         keyboardSelectionPointer = NSEvent.mouseLocation
-        let matches = filteredQuickEntries
-        guard !matches.isEmpty else {
+        let order = quickSelectionOrder
+        guard !order.isEmpty else {
             quickSelectionID = nil
             quickSelectionIsVisible = false
             return
         }
-        let current = selectedQuickIndex(in: matches)
-        let index = quickSelectionIsVisible ? min(max(current + delta, 0), matches.count - 1) : current
-        quickSelectionID = matches[index].id
+        let current = quickSelectionID.flatMap { order.firstIndex(of: $0) } ?? 0
+        let index = quickSelectionIsVisible ? min(max(current + delta, 0), order.count - 1) : current
+        quickSelectionID = order[index]
         quickSelectionIsVisible = true
     }
 
