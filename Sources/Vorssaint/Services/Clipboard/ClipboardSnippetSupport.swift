@@ -61,6 +61,52 @@ enum ClipboardSnippetStore {
             .filter { !$0.label.isEmpty || !$0.value.isEmpty }
     }
 
+    /// Whether this exact text is already kept as a snippet. Compared as
+    /// written, not folded: two texts that differ only in case paste
+    /// differently, so they are two snippets.
+    static func contains(value: String, in snippets: [ClipboardSnippet]) -> Bool {
+        snippets.contains { $0.value == value }
+    }
+
+    /// Only text worth pasting can become a snippet: a copy of nothing but
+    /// spaces would make a row that pastes nothing anyone can see.
+    static func canSave(_ text: String) -> Bool {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    static let defaultLabelLength = 40
+
+    /// The name a snippet saved straight from the history starts with. The
+    /// entry's own description when it has one, since someone already named
+    /// it; otherwise its first line that has anything on it, squeezed onto
+    /// one line and cut short, which reads as the text and can be renamed
+    /// later in Settings.
+    static func defaultLabel(for text: String, note: String?) -> String {
+        if let note = note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
+            return note
+        }
+        let line = text
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty } ?? ""
+        let squeezed = line.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard squeezed.count > defaultLabelLength else { return squeezed }
+        return String(squeezed.prefix(defaultLabelLength - 1))
+            .trimmingCharacters(in: .whitespaces) + "…"
+    }
+
+    /// Saves the text as a new snippet at the end of the list, or, when it is
+    /// already kept, takes it back out: the same one action both ways, the
+    /// way pinning works on the row it sits beside.
+    static func toggling(value: String, note: String?,
+                         in snippets: [ClipboardSnippet]) -> [ClipboardSnippet] {
+        if contains(value: value, in: snippets) {
+            return snippets.filter { $0.value != value }
+        }
+        guard canSave(value) else { return snippets }
+        return snippets + [ClipboardSnippet(label: defaultLabel(for: value, note: note), value: value)]
+    }
+
     /// The snippets worth offering for what was typed, best first.
     ///
     /// Both halves are searched, because a person looks for a snippet by its

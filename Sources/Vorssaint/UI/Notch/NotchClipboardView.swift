@@ -483,6 +483,11 @@ struct NotchClipboardView: View {
         Button(text.copy) { copy(entry) }
         Divider()
         Button(entry.isPinned ? text.unpin : text.pin) { history.togglePin(entry) }
+        if history.canSaveAsSnippet(entry) {
+            Button(history.isSavedAsSnippet(entry) ? text.removeFromSnippets : text.addToSnippets) {
+                history.toggleSnippet(entry)
+            }
+        }
         Button(entry.note == nil ? text.addNote : text.editNote) { history.promptNote(for: entry) { NotchService.shared.presentationWindow } }
         Button(text.moveUp) { move(entry, .up) }
             .disabled(!canReorder || !history.canMove(entry, .up))

@@ -914,6 +914,7 @@ def main():
               "    private func touch(",
               "    private var firstRecentIndex:", "    private func normalizeEntryOrder(",
               "    func cancelSearch(", "    func filteredEntries(", "    var filteredQuickEntries:", "    var selectedQuickEntry:",
+              "    var filteredQuickSnippets:", "    private var quickSelectionOrder:", "    var selectedQuickSnippet:",
               "    private func scheduleDeferredSearch(",
               "    func moveQuickSelection(", "    func removeSelectedQuickEntries(",
               "    private var quickBatchEntries:", "    private func quickEntriesForPrimaryAction(",
@@ -923,6 +924,8 @@ def main():
           + "static func sha256Hex(_ data: Data) -> String { data.base64EncodedString() }\n"
           + "enum ClipboardImageStore { static func store(_ data: Data) -> String? { \"stored.png\" } }\n"
           + "func setEntries(_ values: [ClipboardHistoryEntry]) { entries = values }\n"
+          # The fork's snippets share the quick window's cursor with the history.
+          + "var snippets: [ClipboardSnippet] = []\nvar quickLayout = ClipboardHistoryLayout.list\n"
           + "}\n}\n")
     bar = "Sources/Vorssaint/Services/CommandBar/CommandBarService.swift"
     write("CommandBarInputSource.swift", "import Foundation\n"

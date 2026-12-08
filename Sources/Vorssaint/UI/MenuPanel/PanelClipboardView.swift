@@ -282,6 +282,19 @@ struct PanelClipboardView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
                 .help(entry.isPinned ? text.unpin : text.pin)
+                if history.canSaveAsSnippet(entry) {
+                    let saved = history.isSavedAsSnippet(entry)
+                    Button {
+                        history.toggleSnippet(entry)
+                    } label: {
+                        Image(systemName: saved ? "text.badge.checkmark" : "text.badge.plus")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                    .help(saved ? text.removeFromSnippets : text.addToSnippets)
+                    .accessibilityLabel(saved ? text.removeFromSnippets : text.addToSnippets)
+                }
                 if ClipboardHistoryImageSupport.canEdit(entry), AppFeature.screenshot.isAvailable {
                     Button { history.editImage(entry) } label: {
                         Image(systemName: "pencil")

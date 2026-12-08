@@ -256,7 +256,9 @@ extension ClipboardFeatureStrings {
         snippetsLabel: "라벨",
         snippetsValue: "붙여넣을 값",
         snippetsUntitled: "제목 없음",
-        snippetsEmpty: "왼쪽에서 스니펫을 고르거나 새로 추가하세요."
+        snippetsEmpty: "왼쪽에서 스니펫을 고르거나 새로 추가하세요.",
+        addToSnippets: "스니펫에 추가",
+        removeFromSnippets: "스니펫에서 제거"
     )
 }
 
@@ -699,7 +701,9 @@ struct ClipboardFeatureStrings {
         snippetsLabel: "Label",
         snippetsValue: "Text to paste",
         snippetsUntitled: "Untitled",
-        snippetsEmpty: "Pick a snippet on the left, or add one."
+        snippetsEmpty: "Pick a snippet on the left, or add one.",
+        addToSnippets: "Add to Snippets",
+        removeFromSnippets: "Remove from Snippets"
     )
 
     static let nl = ClipboardFeatureStrings(
@@ -857,7 +861,9 @@ struct ClipboardFeatureStrings {
         snippetsLabel: "Rótulo",
         snippetsValue: "Texto a colar",
         snippetsUntitled: "Sem título",
-        snippetsEmpty: "Escolha um trecho à esquerda, ou adicione um."
+        snippetsEmpty: "Escolha um trecho à esquerda, ou adicione um.",
+        addToSnippets: "Adicionar aos trechos",
+        removeFromSnippets: "Remover dos trechos"
     )
 
     static let tr = ClipboardFeatureStrings(
@@ -941,7 +947,9 @@ struct ClipboardFeatureStrings {
         snippetsLabel: "Etiket",
         snippetsValue: "Yapıştırılacak metin",
         snippetsUntitled: "Adsız",
-        snippetsEmpty: "Soldan bir parçacık seçin ya da yeni ekleyin."
+        snippetsEmpty: "Soldan bir parçacık seçin ya da yeni ekleyin.",
+        addToSnippets: "Parçacıklara ekle",
+        removeFromSnippets: "Parçacıklardan kaldır"
     )
 
     static let ru = ClipboardFeatureStrings(
@@ -1025,7 +1033,9 @@ struct ClipboardFeatureStrings {
         snippetsLabel: "Название",
         snippetsValue: "Текст для вставки",
         snippetsUntitled: "Без названия",
-        snippetsEmpty: "Выберите заготовку слева или добавьте новую."
+        snippetsEmpty: "Выберите заготовку слева или добавьте новую.",
+        addToSnippets: "Добавить в заготовки",
+        removeFromSnippets: "Убрать из заготовок"
     )
 
     static let es = ClipboardFeatureStrings(
@@ -1109,7 +1119,9 @@ struct ClipboardFeatureStrings {
         snippetsLabel: "Etiqueta",
         snippetsValue: "Texto que se pega",
         snippetsUntitled: "Sin título",
-        snippetsEmpty: "Elige un fragmento a la izquierda, o añade uno."
+        snippetsEmpty: "Elige un fragmento a la izquierda, o añade uno.",
+        addToSnippets: "Añadir a fragmentos",
+        removeFromSnippets: "Quitar de fragmentos"
     )
 
     static let ca = ClipboardFeatureStrings(
@@ -1267,7 +1279,9 @@ struct ClipboardFeatureStrings {
         snippetsLabel: "Označenie",
         snippetsValue: "Text na vloženie",
         snippetsUntitled: "Bez názvu",
-        snippetsEmpty: "Vyberte úryvok vľavo alebo pridajte nový."
+        snippetsEmpty: "Vyberte úryvok vľavo alebo pridajte nový.",
+        addToSnippets: "Pridať do úryvkov",
+        removeFromSnippets: "Odstrániť z úryvkov"
     )
 
     static let cs = ClipboardFeatureStrings(
@@ -1425,7 +1439,9 @@ struct ClipboardFeatureStrings {
         snippetsLabel: "Bezeichnung",
         snippetsValue: "Einzufügender Text",
         snippetsUntitled: "Ohne Titel",
-        snippetsEmpty: "Links einen Baustein wählen oder einen anlegen."
+        snippetsEmpty: "Links einen Baustein wählen oder einen anlegen.",
+        addToSnippets: "Zu Textbausteinen hinzufügen",
+        removeFromSnippets: "Aus Textbausteinen entfernen"
     )
 
     static let fr = ClipboardFeatureStrings(
@@ -1509,7 +1525,9 @@ struct ClipboardFeatureStrings {
         snippetsLabel: "Libellé",
         snippetsValue: "Texte à coller",
         snippetsUntitled: "Sans titre",
-        snippetsEmpty: "Choisissez un fragment à gauche, ou ajoutez-en un."
+        snippetsEmpty: "Choisissez un fragment à gauche, ou ajoutez-en un.",
+        addToSnippets: "Ajouter aux fragments",
+        removeFromSnippets: "Retirer des fragments"
     )
 
     static let it = ClipboardFeatureStrings(
@@ -1593,7 +1611,9 @@ struct ClipboardFeatureStrings {
         snippetsLabel: "Etichetta",
         snippetsValue: "Testo da incollare",
         snippetsUntitled: "Senza titolo",
-        snippetsEmpty: "Scegli un frammento a sinistra, o aggiungine uno."
+        snippetsEmpty: "Scegli un frammento a sinistra, o aggiungine uno.",
+        addToSnippets: "Aggiungi ai frammenti",
+        removeFromSnippets: "Rimuovi dai frammenti"
     )
 
     static let ja = ClipboardFeatureStrings(
@@ -1677,7 +1697,9 @@ struct ClipboardFeatureStrings {
         snippetsLabel: "ラベル",
         snippetsValue: "貼り付けるテキスト",
         snippetsUntitled: "名称未設定",
-        snippetsEmpty: "左からスニペットを選ぶか、新しく追加してください。"
+        snippetsEmpty: "左からスニペットを選ぶか、新しく追加してください。",
+        addToSnippets: "スニペットに追加",
+        removeFromSnippets: "スニペットから削除"
     )
 
     static let zhHans = ClipboardFeatureStrings(
@@ -1761,7 +1783,9 @@ struct ClipboardFeatureStrings {
         snippetsLabel: "标签",
         snippetsValue: "要粘贴的文本",
         snippetsUntitled: "未命名",
-        snippetsEmpty: "在左侧选择一个片段，或新建一个。"
+        snippetsEmpty: "在左侧选择一个片段，或新建一个。",
+        addToSnippets: "添加到片段",
+        removeFromSnippets: "从片段中移除"
     )
 
     static let zhTW = ClipboardFeatureStrings(
@@ -1845,7 +1869,9 @@ struct ClipboardFeatureStrings {
         snippetsLabel: "標籤",
         snippetsValue: "要貼上的文字",
         snippetsUntitled: "未命名",
-        snippetsEmpty: "在左側選擇一個片段，或新增一個。"
+        snippetsEmpty: "在左側選擇一個片段，或新增一個。",
+        addToSnippets: "加入片段",
+        removeFromSnippets: "從片段移除"
     )
 
     static let zhHK = ClipboardFeatureStrings(
@@ -1929,7 +1955,9 @@ struct ClipboardFeatureStrings {
         snippetsLabel: "標籤",
         snippetsValue: "要貼上嘅文字",
         snippetsUntitled: "未命名",
-        snippetsEmpty: "喺左邊揀一個片段，或者新增一個。"
+        snippetsEmpty: "喺左邊揀一個片段，或者新增一個。",
+        addToSnippets: "加入片段",
+        removeFromSnippets: "喺片段移除"
     )
     let snippetsTitle: String
     let snippetsCaption: String
@@ -1941,6 +1969,8 @@ struct ClipboardFeatureStrings {
     let snippetsValue: String
     let snippetsUntitled: String
     let snippetsEmpty: String
+    let addToSnippets: String
+    let removeFromSnippets: String
 }
 
 struct WindowLayoutFeatureStrings {
@@ -4214,7 +4244,9 @@ extension ClipboardFeatureStrings {
         snippetsLabel: "Назва",
         snippetsValue: "Текст для вставлення",
         snippetsUntitled: "Без назви",
-        snippetsEmpty: "Виберіть заготовку ліворуч або додайте нову."
+        snippetsEmpty: "Виберіть заготовку ліворуч або додайте нову.",
+        addToSnippets: "Додати до заготовок",
+        removeFromSnippets: "Прибрати із заготовок"
     )
 }
 

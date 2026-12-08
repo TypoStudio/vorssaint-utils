@@ -552,6 +552,23 @@ final class ClipboardHistoryService: ObservableObject {
                                   forKey: DefaultsKey.clipboardSnippets)
     }
 
+    /// Only text entries can be kept as snippets: a snippet is text to paste,
+    /// and an image or a file list has none.
+    func canSaveAsSnippet(_ entry: ClipboardHistoryEntry) -> Bool {
+        entry.kind == .text && ClipboardSnippetStore.canSave(entry.text)
+    }
+
+    func isSavedAsSnippet(_ entry: ClipboardHistoryEntry) -> Bool {
+        entry.kind == .text && ClipboardSnippetStore.contains(value: entry.text, in: snippets)
+    }
+
+    /// Keeps the entry's text as a snippet, or removes the snippet holding it.
+    /// The history entry itself is left as it was.
+    func toggleSnippet(_ entry: ClipboardHistoryEntry) {
+        guard entry.kind == .text else { return }
+        setSnippets(ClipboardSnippetStore.toggling(value: entry.text, note: entry.note, in: snippets))
+    }
+
     var selectedQuickEntryID: UUID? {
         selectedQuickEntry?.id
     }

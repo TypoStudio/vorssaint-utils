@@ -466,6 +466,7 @@ struct ClipboardQuickPanelView: View {
                        isSelected: context.selectedID == entry.id,
                        showsPreview: context.previewID == entry.id,
                        isBatchSelected: history.isQuickBatchSelected(entry),
+                       isSavedAsSnippet: history.isSavedAsSnippet(entry),
                        canReorderEntries: canReorderEntries,
                        previewIsEditing: previewIsEditing,
                        presentationID: history.quickWindowPresentationID,
@@ -591,6 +592,9 @@ private struct QuickEntryView: View, Equatable {
     /// The shelf's Quick Look: the chosen card opens a large preview over itself.
     let showsPreview: Bool
     let isBatchSelected: Bool
+    /// Passed in rather than read from the history inside: the row is
+    /// equatable, so a menu title read inside would stay stale after a toggle.
+    let isSavedAsSnippet: Bool
     let canReorderEntries: Bool
     let previewIsEditing: Bool
     let presentationID: UUID
@@ -622,6 +626,7 @@ private struct QuickEntryView: View, Equatable {
             && lhs.isSelected == rhs.isSelected
             && lhs.showsPreview == rhs.showsPreview
             && lhs.isBatchSelected == rhs.isBatchSelected
+            && lhs.isSavedAsSnippet == rhs.isSavedAsSnippet
             && lhs.canReorderEntries == rhs.canReorderEntries
             && lhs.previewIsEditing == rhs.previewIsEditing
             && lhs.presentationID == rhs.presentationID
@@ -1164,6 +1169,11 @@ private struct QuickEntryView: View, Equatable {
         Divider()
         Button(entry.isPinned ? text.unpin : text.pin) {
             history.togglePin(entry)
+        }
+        if history.canSaveAsSnippet(entry) {
+            Button(isSavedAsSnippet ? text.removeFromSnippets : text.addToSnippets) {
+                history.toggleSnippet(entry)
+            }
         }
         Button(entry.note == nil ? text.addNote : text.editNote) { history.promptNote(for: entry) { history.historyWindow } }
         Button(text.moveUp) {

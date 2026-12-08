@@ -253,5 +253,35 @@ enum ForkFeatureTests {
                "and a damaged list reads as empty rather than throwing")
         expect(ClipboardSnippetStore.decode(Data(#"[{"label":"old"}]"#.utf8)).first?.value == "",
                "a snippet saved before a field existed still loads")
+
+        // MARK: Saving a history entry as a snippet
+
+        expect(ClipboardSnippetStore.defaultLabel(for: "hello", note: "Greeting") == "Greeting",
+               "an entry's own description names its snippet")
+        expect(ClipboardSnippetStore.defaultLabel(for: "hello", note: "   ") == "hello",
+               "a blank description is no name at all")
+        expect(ClipboardSnippetStore.defaultLabel(for: "\n\n  first   line  \nsecond", note: nil)
+                == "first line",
+               "without one, the first line with text on it, on one line")
+        let longText = String(repeating: "a", count: 100)
+        let longLabel = ClipboardSnippetStore.defaultLabel(for: longText, note: nil)
+        expect(longLabel.count == ClipboardSnippetStore.defaultLabelLength && longLabel.hasSuffix("…"),
+               "a long first line is cut short and says so")
+
+        let added = ClipboardSnippetStore.toggling(value: "new text", note: nil, in: snippetList)
+        expect(added.count == snippetList.count + 1 && added.last?.value == "new text"
+                && added.last?.label == "new text",
+               "a new text is saved at the end of the list under its first line")
+        expect(ClipboardSnippetStore.contains(value: "new text", in: added),
+               "and is then known to be kept")
+        let removed = ClipboardSnippetStore.toggling(value: "new text", note: nil, in: added)
+        expect(removed == snippetList, "the same action takes it back out")
+        expect(ClipboardSnippetStore.toggling(value: "flat white", note: "x", in: snippetList).count
+                == snippetList.count - 1,
+               "text already kept is removed, not saved twice")
+        expect(!ClipboardSnippetStore.contains(value: "FLAT WHITE", in: snippetList),
+               "text that only differs in case pastes differently, so it is not the same snippet")
+        expect(ClipboardSnippetStore.toggling(value: "   ", note: nil, in: snippetList) == snippetList,
+               "text with nothing to see is never saved")
     }
 }
