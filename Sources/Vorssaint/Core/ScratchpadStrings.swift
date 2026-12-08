@@ -53,6 +53,13 @@ struct ScratchpadFeatureStrings {
     let markLink: String
     let formatMarks: String
     let textSize: String
+    let memoFolder: String
+    let memoFolderCaption: String
+    let chooseFolder: String
+    let useTabs: String
+    let searchMemos: String
+    let revealInFinder: String
+    let noMemos: String
 }
 
 extension FeatureStrings {
@@ -127,7 +134,14 @@ extension ScratchpadFeatureStrings {
         markCode: "Code",
         markLink: "Link",
         formatMarks: "Formatting",
-        textSize: "Text size"
+        textSize: "Text size",
+        memoFolder: "Memo folder",
+        memoFolderCaption: "Keep each memo as a text file in a folder you choose. The pad lists them in a sidebar, as many as the folder holds, and the Command Bar searches them.",
+        chooseFolder: "Choose Folder…",
+        useTabs: "Use Tabs Instead",
+        searchMemos: "Search memos",
+        revealInFinder: "Show in Finder",
+        noMemos: "No memos"
     )
 
     static let nl = ScratchpadFeatureStrings(
@@ -225,7 +239,14 @@ extension ScratchpadFeatureStrings {
         markCode: "Código",
         markLink: "Link",
         formatMarks: "Formatação",
-        textSize: "Tamanho do texto"
+        textSize: "Tamanho do texto",
+        memoFolder: "Pasta de notas",
+        memoFolderCaption: "Guarde cada nota como um arquivo de texto numa pasta que você escolher. O bloco lista todas numa barra lateral, quantas a pasta tiver, e a barra de comandos as pesquisa.",
+        chooseFolder: "Escolher pasta…",
+        useTabs: "Usar abas",
+        searchMemos: "Buscar notas",
+        revealInFinder: "Mostrar no Finder",
+        noMemos: "Nenhuma nota"
     )
 
     static let tr = ScratchpadFeatureStrings(
@@ -274,7 +295,14 @@ extension ScratchpadFeatureStrings {
         markCode: "Kod",
         markLink: "Bağlantı",
         formatMarks: "Biçimlendirme",
-        textSize: "Metin boyutu"
+        textSize: "Metin boyutu",
+        memoFolder: "Not klasörü",
+        memoFolderCaption: "Her notu seçtiğiniz bir klasörde metin dosyası olarak saklayın. Not defteri hepsini kenar çubuğunda listeler, klasörde ne kadar varsa, ve Komut Çubuğu bunlarda arar.",
+        chooseFolder: "Klasör Seç…",
+        useTabs: "Sekmeleri Kullan",
+        searchMemos: "Notlarda ara",
+        revealInFinder: "Finder’da Göster",
+        noMemos: "Not yok"
     )
 
     static let ru = ScratchpadFeatureStrings(
@@ -323,7 +351,14 @@ extension ScratchpadFeatureStrings {
         markCode: "Код",
         markLink: "Ссылка",
         formatMarks: "Форматирование",
-        textSize: "Размер текста"
+        textSize: "Размер текста",
+        memoFolder: "Папка заметок",
+        memoFolderCaption: "Храните каждую заметку как текстовый файл в выбранной папке. Блокнот показывает их в боковой панели, сколько бы их ни было, а командная строка ищет по ним.",
+        chooseFolder: "Выбрать папку…",
+        useTabs: "Использовать вкладки",
+        searchMemos: "Поиск заметок",
+        revealInFinder: "Показать в Finder",
+        noMemos: "Нет заметок"
     )
 
     static let es = ScratchpadFeatureStrings(
@@ -372,7 +407,14 @@ extension ScratchpadFeatureStrings {
         markCode: "Código",
         markLink: "Enlace",
         formatMarks: "Formato",
-        textSize: "Tamaño del texto"
+        textSize: "Tamaño del texto",
+        memoFolder: "Carpeta de notas",
+        memoFolderCaption: "Guarda cada nota como un archivo de texto en una carpeta que elijas. El bloc las muestra en una barra lateral, tantas como tenga la carpeta, y la barra de comandos las busca.",
+        chooseFolder: "Elegir carpeta…",
+        useTabs: "Usar pestañas",
+        searchMemos: "Buscar notas",
+        revealInFinder: "Mostrar en el Finder",
+        noMemos: "No hay notas"
     )
 
     static let ca = ScratchpadFeatureStrings(
@@ -471,7 +513,14 @@ extension ScratchpadFeatureStrings {
         markCode: "Kód",
         markLink: "Odkaz",
         formatMarks: "Formátovanie",
-        textSize: "Veľkosť textu"
+        textSize: "Veľkosť textu",
+        memoFolder: "Priečinok poznámok",
+        memoFolderCaption: "Každú poznámku uchovávajte ako textový súbor v priečinku, ktorý vyberiete. Blok ich zobrazí v bočnom paneli, koľko ich priečinok má, a príkazový riadok v nich hľadá.",
+        chooseFolder: "Vybrať priečinok…",
+        useTabs: "Použiť karty",
+        searchMemos: "Hľadať poznámky",
+        revealInFinder: "Zobraziť vo Finderi",
+        noMemos: "Žiadne poznámky"
     )
 
     static let cs = ScratchpadFeatureStrings(
@@ -569,7 +618,14 @@ extension ScratchpadFeatureStrings {
         markCode: "Code",
         markLink: "Link",
         formatMarks: "Formatierung",
-        textSize: "Textgröße"
+        textSize: "Textgröße",
+        memoFolder: "Notizordner",
+        memoFolderCaption: "Jede Notiz als Textdatei in einem Ordner Ihrer Wahl aufbewahren. Der Notizblock listet sie in einer Seitenleiste, so viele der Ordner enthält, und die Befehlsleiste durchsucht sie.",
+        chooseFolder: "Ordner wählen …",
+        useTabs: "Stattdessen Tabs verwenden",
+        searchMemos: "Notizen durchsuchen",
+        revealInFinder: "Im Finder zeigen",
+        noMemos: "Keine Notizen"
     )
 
     static let fr = ScratchpadFeatureStrings(
@@ -618,7 +674,14 @@ extension ScratchpadFeatureStrings {
         markCode: "Code",
         markLink: "Lien",
         formatMarks: "Mise en forme",
-        textSize: "Taille du texte"
+        textSize: "Taille du texte",
+        memoFolder: "Dossier de notes",
+        memoFolderCaption: "Gardez chaque note comme fichier texte dans un dossier de votre choix. Le bloc les liste dans une barre latérale, autant que le dossier en contient, et la barre de commandes les recherche.",
+        chooseFolder: "Choisir un dossier…",
+        useTabs: "Utiliser des onglets",
+        searchMemos: "Rechercher des notes",
+        revealInFinder: "Afficher dans le Finder",
+        noMemos: "Aucune note"
     )
 
     static let it = ScratchpadFeatureStrings(
@@ -667,7 +730,14 @@ extension ScratchpadFeatureStrings {
         markCode: "Codice",
         markLink: "Collegamento",
         formatMarks: "Formattazione",
-        textSize: "Dimensione del testo"
+        textSize: "Dimensione del testo",
+        memoFolder: "Cartella note",
+        memoFolderCaption: "Conserva ogni nota come file di testo in una cartella a tua scelta. Il blocco le elenca in una barra laterale, quante ne contiene la cartella, e la barra dei comandi le cerca.",
+        chooseFolder: "Scegli cartella…",
+        useTabs: "Usa i pannelli",
+        searchMemos: "Cerca nelle note",
+        revealInFinder: "Mostra nel Finder",
+        noMemos: "Nessuna nota"
     )
 
     static let ja = ScratchpadFeatureStrings(
@@ -716,7 +786,14 @@ extension ScratchpadFeatureStrings {
         markCode: "コード",
         markLink: "リンク",
         formatMarks: "書式",
-        textSize: "文字サイズ"
+        textSize: "文字サイズ",
+        memoFolder: "メモフォルダ",
+        memoFolderCaption: "各メモを選んだフォルダ内のテキストファイルとして保存します。メモ帳はフォルダにある分だけサイドバーに一覧表示し、コマンドバーから検索できます。",
+        chooseFolder: "フォルダを選択…",
+        useTabs: "タブを使う",
+        searchMemos: "メモを検索",
+        revealInFinder: "Finderで表示",
+        noMemos: "メモなし"
     )
 
     static let ko = ScratchpadFeatureStrings(
@@ -765,7 +842,14 @@ extension ScratchpadFeatureStrings {
         markCode: "코드",
         markLink: "링크",
         formatMarks: "서식",
-        textSize: "텍스트 크기"
+        textSize: "텍스트 크기",
+        memoFolder: "메모 폴더",
+        memoFolderCaption: "메모를 고른 폴더 안의 텍스트 파일로 하나씩 저장합니다. 메모판은 폴더에 있는 만큼 사이드 목록에 보여 주고, 명령 막대에서 검색할 수 있습니다.",
+        chooseFolder: "폴더 선택…",
+        useTabs: "탭 사용",
+        searchMemos: "메모 검색",
+        revealInFinder: "Finder에서 보기",
+        noMemos: "메모 없음"
     )
 
     static let zhHans = ScratchpadFeatureStrings(
@@ -814,7 +898,14 @@ extension ScratchpadFeatureStrings {
         markCode: "代码",
         markLink: "链接",
         formatMarks: "格式",
-        textSize: "文字大小"
+        textSize: "文字大小",
+        memoFolder: "备忘录文件夹",
+        memoFolderCaption: "将每条备忘录作为文本文件保存在你选择的文件夹中。草稿板在侧边栏列出文件夹中的全部备忘录，命令栏也可以搜索它们。",
+        chooseFolder: "选择文件夹…",
+        useTabs: "改用标签页",
+        searchMemos: "搜索备忘录",
+        revealInFinder: "在访达中显示",
+        noMemos: "没有备忘录"
     )
 
     static let zhTW = ScratchpadFeatureStrings(
@@ -863,7 +954,14 @@ extension ScratchpadFeatureStrings {
         markCode: "程式碼",
         markLink: "連結",
         formatMarks: "格式",
-        textSize: "文字大小"
+        textSize: "文字大小",
+        memoFolder: "備忘錄資料夾",
+        memoFolderCaption: "將每則備忘錄以文字檔儲存在你選擇的資料夾中。草稿板會在側邊欄列出資料夾中的全部備忘錄，指令列也能搜尋它們。",
+        chooseFolder: "選擇資料夾…",
+        useTabs: "改用標籤頁",
+        searchMemos: "搜尋備忘錄",
+        revealInFinder: "在 Finder 中顯示",
+        noMemos: "沒有備忘錄"
     )
 
     static let zhHK = ScratchpadFeatureStrings(
@@ -912,7 +1010,14 @@ extension ScratchpadFeatureStrings {
         markCode: "程式碼",
         markLink: "連結",
         formatMarks: "格式",
-        textSize: "文字大小"
+        textSize: "文字大小",
+        memoFolder: "備忘錄資料夾",
+        memoFolderCaption: "將每則備忘錄以文字檔儲存在你揀選的資料夾中。草稿板會喺側邊欄列出資料夾入面全部備忘錄，指令列都可以搜尋佢哋。",
+        chooseFolder: "選擇資料夾…",
+        useTabs: "改用分頁",
+        searchMemos: "搜尋備忘錄",
+        revealInFinder: "喺 Finder 中顯示",
+        noMemos: "冇備忘錄"
     )
     static let uk = ScratchpadFeatureStrings(
         pageTitle: "Нотатник",
@@ -960,7 +1065,14 @@ extension ScratchpadFeatureStrings {
         markCode: "Код",
         markLink: "Посилання",
         formatMarks: "Форматування",
-        textSize: "Розмір тексту"
+        textSize: "Розмір тексту",
+        memoFolder: "Папка нотаток",
+        memoFolderCaption: "Зберігайте кожну нотатку як текстовий файл у вибраній папці. Блокнот показує їх у бічній панелі, скільки б їх не було, а командний рядок шукає по них.",
+        chooseFolder: "Вибрати папку…",
+        useTabs: "Використовувати вкладки",
+        searchMemos: "Пошук нотаток",
+        revealInFinder: "Показати у Finder",
+        noMemos: "Немає нотаток"
     )
 }
 

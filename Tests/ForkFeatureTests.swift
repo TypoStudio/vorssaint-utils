@@ -296,6 +296,125 @@ enum ForkFeatureTests {
                                       query: "draft reprot") != nil,
                "and a row found by a word inside its name, typo and all")
 
+        // MARK: Quick Memo folder
+
+        typealias Folder = ScratchpadFolderSupport
+        expect(Folder.isMemoFile("Plan.md") && Folder.isMemoFile("todo.TXT") && Folder.isMemoFile("a.markdown"),
+               "text files of the usual kinds are memos")
+        expect(!Folder.isMemoFile("photo.png") && !Folder.isMemoFile(".hidden.md") && !Folder.isMemoFile("README"),
+               "images, hidden files and files without an extension are not")
+        expect(Folder.padName(forFileName: "회의 메모.md") == "회의 메모", "a memo is named after its file")
+        expect(Folder.padID(forFileName: "a.md") == Folder.padID(forFileName: "a.md"),
+               "the same file gives the same id on every read")
+        expect(Folder.padID(forFileName: "a.md") != Folder.padID(forFileName: "a.txt"),
+               "and two files never share one")
+        expect(Folder.padID(forFileName: "냥.md".decomposedStringWithCanonicalMapping)
+                == Folder.padID(forFileName: "냥.md"),
+               "however Finder wrote the name")
+        expect(Folder.fileName(forPadName: "a/b: c", keepingExtensionOf: nil, taken: [], fallback: "Memo")
+                == "a-b- c.md",
+               "characters a file name cannot hold become dashes, and a new memo is Markdown")
+        expect(Folder.fileName(forPadName: "Plan", keepingExtensionOf: nil, taken: ["plan.md"], fallback: "Memo")
+                == "Plan 2.md",
+               "a taken name gets a number, compared without case")
+        expect(Folder.fileName(forPadName: "  ", keepingExtensionOf: "x.txt", taken: [], fallback: "Memo")
+                == "Memo.txt",
+               "an empty name falls back, and a renamed file keeps its kind")
+
+        let first = ScratchpadPad(id: UUID(), name: "One", text: "hello", modifiedAt: nil)
+        let second = ScratchpadPad(id: UUID(), name: "Two", text: "", modifiedAt: nil)
+        let saved = ScratchpadDocument(pads: [first, second], selectedID: first.id)
+        let onDisk = [first.id: "One.md"]
+        expect(Folder.changes(from: saved, to: saved, fileNames: onDisk, fallbackName: "Memo").changes.isEmpty,
+               "nothing changed is nothing written")
+        expect(Folder.changes(from: nil, to: saved, fileNames: [:], fallbackName: "Memo").changes
+                == [.create("One.md", text: "hello")],
+               "a memo with text is created, an empty one stays off the disk")
+        var edited = saved
+        edited.pads[0].text = "hello again"
+        edited.pads[0].name = "Uno"
+        let plan = Folder.changes(from: saved, to: edited, fileNames: onDisk, fallbackName: "Memo")
+        expect(plan.changes == [.rename(from: "One.md", to: "Uno.md"), .write("Uno.md", text: "hello again")],
+               "a rename moves the file before the new text is written to it")
+        expect(plan.fileNames[first.id] == "Uno.md", "and the memo follows its file")
+        let withoutFirst = ScratchpadDocument(pads: [second], selectedID: second.id)
+        expect(Folder.changes(from: saved, to: withoutFirst, fileNames: onDisk, fallbackName: "Memo").changes
+                == [.trash("One.md")],
+               "a removed memo's file goes to the Trash")
+
+        let memoPads = [
+            ScratchpadPad(id: UUID(), name: "장보기", text: "우유\n계란", modifiedAt: nil),
+            ScratchpadPad(id: UUID(), name: "Ideas", text: "# Launch\nmilk the cow", modifiedAt: nil),
+            ScratchpadPad(id: UUID(), name: "Milk run", text: "", modifiedAt: nil),
+        ]
+        expect(Folder.matching("milk", in: memoPads).map(\.name) == ["Milk run", "Ideas"],
+               "a name match leads a match in the text")
+        expect(Folder.matching("ㅈㅂㄱ", in: memoPads).map(\.name) == ["장보기"],
+               "Hangul initials find a memo by its name")
+        expect(Folder.matching("계란", in: memoPads).map(\.name) == ["장보기"], "and Korean text is searched")
+        expect(Folder.matching("", in: memoPads).count == 3, "an empty search lists every memo")
+        expect(Folder.preview(of: "\n\n# Launch plan\nbody") == "Launch plan",
+               "a row previews the first line without its Markdown marker")
+        expect(Folder.matchingLine("cow", in: "# Launch\nmilk the cow") == "milk the cow",
+               "a Command Bar row shows the line that answered")
+        expect(Folder.matchingLine("zzz", in: "anything") == nil, "and none when only the name did")
+
+        ScratchpadDocument.configure(folderMode: true)
+        let many = ScratchpadDocument(
+            pads: (0..<30).map { ScratchpadPad(id: UUID(), name: "Memo \($0)", text: "x", modifiedAt: nil) },
+            selectedID: UUID())
+        expect(many.sanitized(defaultName: "Memo").pads.count == 30,
+               "a memo folder keeps every memo, not twelve")
+        ScratchpadDocument.configure(folderMode: false)
+        expect(many.sanitized(defaultName: "Memo").pads.count == ScratchpadDocument.tabPadCount,
+               "tabs keep their limit")
+
+        // MARK: Quick Memo folder on disk
+
+        let memoFolder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vorssaint-memo-\(UUID().uuidString)", isDirectory: true)
+        let memoDefaults = UserDefaults(suiteName: "com.vorssaint.tests.memo-folder")!
+        memoDefaults.removePersistentDomain(forName: "com.vorssaint.tests.memo-folder")
+        defer { try? FileManager.default.removeItem(at: memoFolder) }
+        try? FileManager.default.createDirectory(at: memoFolder, withIntermediateDirectories: true)
+        try? Data("alpha".utf8).write(to: memoFolder.appendingPathComponent("Alpha.md"))
+        try? Data("beta".utf8).write(to: memoFolder.appendingPathComponent("beta.txt"))
+        try? Data([0xFF, 0xFE, 0x00]).write(to: memoFolder.appendingPathComponent("binary.txt"))
+        try? Data("img".utf8).write(to: memoFolder.appendingPathComponent("photo.png"))
+        ScratchpadDocument.configure(folderMode: true)
+        var memoStore = ScratchpadStore(directoryURL: nil, defaults: memoDefaults, folderURL: memoFolder)
+        if var loaded = try? memoStore.load(defaultName: "Memo", retention: .day, now: Date()) {
+            expect(Set(loaded.pads.map(\.name)) == ["Alpha", "beta"],
+                   "every UTF-8 text file is a memo, and nothing else is")
+            if let index = loaded.pads.firstIndex(where: { $0.name == "Alpha" }) {
+                loaded.selectedID = loaded.pads[index].id
+                loaded.updateSelectedText("alpha edited", modifiedAt: Date())
+                loaded.pads[index].name = "Alpha renamed"
+            }
+            if let added = loaded.addingPad(defaultName: "Memo") {
+                loaded = added
+                loaded.updateSelectedText("fresh", modifiedAt: Date())
+            }
+            expect(memoStore.save(loaded), "the edits are written")
+            let names = Set((try? FileManager.default.contentsOfDirectory(atPath: memoFolder.path)) ?? [])
+            expect(names.contains("Alpha renamed.md") && !names.contains("Alpha.md"),
+                   "a renamed memo moved its file")
+            expect((try? String(contentsOf: memoFolder.appendingPathComponent("Alpha renamed.md"), encoding: .utf8))
+                    == "alpha edited",
+                   "and its new text is in it")
+            expect(names.contains("Memo 1.md"), "a new memo with text became a file")
+            expect(names.contains("photo.png") && names.contains("binary.txt"),
+                   "files that are not memos are never touched")
+            var reread = ScratchpadStore(directoryURL: nil, defaults: memoDefaults, folderURL: memoFolder)
+            let again = try? reread.load(defaultName: "Memo", retention: .day, now: Date())
+            expect(again?.pads.count == 3, "reading the folder again finds the same three memos")
+            expect(again?.pads.first(where: { $0.id == again?.selectedID })?.name == "Memo 1",
+                   "and opens on the memo last selected")
+        } else {
+            expect(false, "a memo folder loads")
+        }
+        ScratchpadDocument.configure(folderMode: false)
+
         // MARK: Saving a history entry as a snippet
 
         expect(ClipboardSnippetStore.defaultLabel(for: "hello", note: "Greeting") == "Greeting",

@@ -16,6 +16,7 @@ struct ScratchpadView: View {
     @State private var renameDraft = ""
 
     @State private var hoveredPadID: UUID?
+    @State private var memoQuery = ""
 
     private var text: ScratchpadFeatureStrings { FeatureStrings.scratchpad(l10n.language) }
     private var isEmpty: Bool { service.text.isEmpty }
@@ -24,17 +25,19 @@ struct ScratchpadView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            tabBar
-            if service.saveFailed {
-                Label(text.saveFailed, systemImage: "exclamationmark.triangle")
-                    .font(.system(size: 10.5)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
+            if service.isFolderMode {
+                // A memo folder can hold hundreds of files, which no tab strip
+                // can show: the memos are a list beside the text instead.
+                HStack(spacing: 0) {
+                    sidebar
+                    Divider().opacity(0.45)
+                    editorColumn
+                }
+                .overlay(alignment: .top) { Divider().opacity(0.45) }
+            } else {
+                tabBar
+                editorColumn
             }
-            editor
-            if service.marksExpanded, !service.isPreviewing { formatBar }
-            footer
         }
         .frame(minWidth: 280, minHeight: 220)
         .background {
@@ -77,6 +80,136 @@ struct ScratchpadView: View {
             guard let selectedPad else { return }
             requestClose(selectedPad)
         }
+    }
+
+    private var editorColumn: some View {
+        VStack(spacing: 0) {
+            if service.saveFailed {
+                Label(text.saveFailed, systemImage: "exclamationmark.triangle")
+                    .font(.system(size: 10.5)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+            }
+            editor
+            if service.marksExpanded, !service.isPreviewing { formatBar }
+            footer
+        }
+    }
+
+    // MARK: - Memo folder sidebar
+
+    private var sidebar: some View {
+        let memos = ScratchpadFolderSupport.matching(memoQuery, in: service.pads)
+        return VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                TextField(text.searchMemos, text: $memoQuery)
+                    .textFieldStyle(.roundedBorder)
+                    .controlSize(.small)
+                Button {
+                    memoQuery = ""
+                    service.createPad(defaultName: text.pageTitle)
+                } label: {
+                    Image(systemName: "square.and.pencil")
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help(text.newPad)
+                .accessibilityLabel(text.newPad)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            if memos.isEmpty {
+                Text(text.noMemos)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 1) {
+                            ForEach(memos) { pad in
+                                memoRow(pad).id(pad.id)
+                            }
+                        }
+                        .padding(.horizontal, 6)
+                        .padding(.bottom, 6)
+                    }
+                    .onAppear {
+                        guard let selected = service.selectedPadID else { return }
+                        proxy.scrollTo(selected)
+                    }
+                    .onChange(of: service.selectedPadID) { _, selected in
+                        guard let selected else { return }
+                        proxy.scrollTo(selected)
+                    }
+                }
+            }
+        }
+        .frame(width: 190)
+    }
+
+    private func memoRow(_ pad: ScratchpadPad) -> some View {
+        let selected = service.selectedPadID == pad.id
+        let hovered = hoveredPadID == pad.id
+        return Button {
+            service.selectPad(pad.id)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(pad.name)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                HStack(spacing: 5) {
+                    if let modified = pad.modifiedAt {
+                        Text(Self.memoDate(modified))
+                    }
+                    Text(ScratchpadFolderSupport.preview(of: String(pad.text.prefix(2_000))))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .foregroundStyle(selected ? Color.primary : Color.primary.opacity(0.85))
+            .background {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(selected ? Color.accentColor.opacity(0.16)
+                          : hovered ? Color.primary.opacity(0.05) : Color.clear)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            if hovering {
+                hoveredPadID = pad.id
+            } else if hoveredPadID == pad.id {
+                hoveredPadID = nil
+            }
+        }
+        .contextMenu {
+            Button(text.renamePad) { presentRename(pad) }
+            Button(text.revealInFinder) { service.revealPad(pad.id) }
+                .disabled(!service.canRevealPad(pad.id))
+            Divider()
+            Button(text.closePad, role: .destructive) { requestClose(pad) }
+                .disabled(!service.canClosePad)
+        }
+        .accessibilityLabel(pad.name)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// The time for a memo touched today, the date for anything older.
+    private static func memoDate(_ date: Date) -> String {
+        Calendar.current.isDateInToday(date)
+            ? date.formatted(date: .omitted, time: .shortened)
+            : date.formatted(date: .numeric, time: .omitted)
     }
 
     private var tabBar: some View {

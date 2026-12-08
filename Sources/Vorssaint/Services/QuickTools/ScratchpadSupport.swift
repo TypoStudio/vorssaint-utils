@@ -73,8 +73,17 @@ struct ScratchpadPad: Codable, Equatable, Identifiable {
 struct ScratchpadDocument: Codable, Equatable {
     /// Keeps the tab strip and Settings backup deliberately small without
     /// imposing a limit on the text inside any pad.
-    static let maximumPadCount = 12
-    static let maximumNameLength = 40
+    /// Not constants: a memo folder holds as many memos as it has files, and
+    /// a file name can be longer than a tab. `configure(folderMode:)` sets both.
+    nonisolated(unsafe) static var maximumPadCount = tabPadCount
+    nonisolated(unsafe) static var maximumNameLength = tabNameLength
+    static let tabPadCount = 12
+    static let tabNameLength = 40
+
+    static func configure(folderMode: Bool) {
+        maximumPadCount = folderMode ? ScratchpadFolderSupport.padLimit : tabPadCount
+        maximumNameLength = folderMode ? ScratchpadFolderSupport.nameLength : tabNameLength
+    }
 
     var pads: [ScratchpadPad]
     var selectedID: UUID
@@ -960,5 +969,176 @@ extension ScratchpadSupport {
         let digits = line.prefix(while: { $0.isNumber })
         guard !digits.isEmpty, line.dropFirst(digits.count).hasPrefix(". ") else { return nil }
         return String(line.prefix(digits.count + 2))
+    }
+}
+
+/// The rules for a memo folder: one memo per text file, named by the file.
+/// Pure, so the store only has to carry out what these decide.
+enum ScratchpadFolderSupport {
+    static let fileExtensions: Set<String> = ["md", "markdown", "txt"]
+    static let newFileExtension = "md"
+    static let padLimit = 5_000
+    static let nameLength = 120
+
+    static func isMemoFile(_ fileName: String) -> Bool {
+        guard !fileName.hasPrefix(".") else { return false }
+        return fileExtensions.contains((fileName as NSString).pathExtension.lowercased())
+    }
+
+    /// A memo is called what its file is called, without the extension.
+    static func padName(forFileName fileName: String) -> String {
+        (fileName as NSString).deletingPathExtension.precomposedStringWithCanonicalMapping
+    }
+
+    /// The same file name gives the same id on every load, so a selection or a
+    /// Command Bar row still points at its memo after the folder is read again.
+    static func padID(forFileName fileName: String) -> UUID {
+        func fnv(_ seed: UInt64) -> UInt64 {
+            var hash = seed
+            for byte in fileName.precomposedStringWithCanonicalMapping.utf8 {
+                hash ^= UInt64(byte)
+                hash = hash &* 0x100000001b3
+            }
+            return hash
+        }
+        let high = fnv(0xcbf29ce484222325), low = fnv(0x84222325cbf29ce4)
+        var bytes = [UInt8](repeating: 0, count: 16)
+        for index in 0..<8 {
+            bytes[index] = UInt8(truncatingIfNeeded: high >> (UInt64(index) * 8))
+            bytes[index + 8] = UInt8(truncatingIfNeeded: low >> (UInt64(index) * 8))
+        }
+        bytes[6] = (bytes[6] & 0x0F) | 0x50
+        bytes[8] = (bytes[8] & 0x3F) | 0x80
+        return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+                           bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
+    }
+
+    /// The file a memo of this name is kept in. Characters a file name cannot
+    /// hold become dashes, and a name already taken gets a number, compared
+    /// without case because the Mac's disks ignore it.
+    static func fileName(forPadName name: String,
+                         keepingExtensionOf previous: String?,
+                         taken: Set<String>,
+                         fallback: String) -> String {
+        var stem = name.precomposedStringWithCanonicalMapping
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        while stem.hasPrefix(".") { stem.removeFirst() }
+        if stem.isEmpty { stem = fallback }
+        let ext = previous.map { ($0 as NSString).pathExtension }.flatMap { $0.isEmpty ? nil : $0 }
+            ?? newFileExtension
+        let lowered = Set(taken.map { $0.lowercased() })
+        var candidate = "\(stem).\(ext)"
+        var number = 2
+        while lowered.contains(candidate.lowercased()) {
+            candidate = "\(stem) \(number).\(ext)"
+            number += 1
+        }
+        return candidate
+    }
+
+    enum Change: Equatable {
+        case trash(String)
+        case rename(from: String, to: String)
+        case create(String, text: String)
+        case write(String, text: String)
+    }
+
+    /// What a save has to do on disk to turn the last saved memos into these.
+    /// A memo nobody has written in yet stays off the disk, so opening the pad
+    /// on an empty folder or pressing + leaves no empty file behind.
+    static func changes(from old: ScratchpadDocument?,
+                        to new: ScratchpadDocument,
+                        fileNames: [UUID: String],
+                        fallbackName: String) -> (changes: [Change], fileNames: [UUID: String]) {
+        var changes: [Change] = []
+        var names = fileNames
+        let kept = Set(new.pads.map(\.id))
+        for (id, fileName) in fileNames.sorted(by: { $0.value < $1.value }) where !kept.contains(id) {
+            changes.append(.trash(fileName))
+            names[id] = nil
+        }
+        var taken = Set(names.values)
+        for pad in new.pads {
+            let before = old?.pads.first { $0.id == pad.id }
+            if let current = names[pad.id] {
+                var target = current
+                if let before, before.name != pad.name {
+                    taken.remove(current)
+                    target = fileName(forPadName: pad.name, keepingExtensionOf: current,
+                                      taken: taken, fallback: fallbackName)
+                    taken.insert(target)
+                    if target != current {
+                        changes.append(.rename(from: current, to: target))
+                        names[pad.id] = target
+                    }
+                }
+                if before?.text != pad.text { changes.append(.write(target, text: pad.text)) }
+            } else if !pad.text.isEmpty {
+                let created = fileName(forPadName: pad.name, keepingExtensionOf: nil,
+                                       taken: taken, fallback: fallbackName)
+                taken.insert(created)
+                names[pad.id] = created
+                changes.append(.create(created, text: pad.text))
+            }
+        }
+        return (changes, names)
+    }
+
+    /// The memos that answer a search in the sidebar: by name first, then by
+    /// what they hold. Case, accents and Unicode normalization are set aside,
+    /// and Hangul initials find a name the way they do in the Command Bar.
+    static func matching(_ query: String, in pads: [ScratchpadPad]) -> [ScratchpadPad] {
+        let needle = fold(query)
+        guard !needle.isEmpty else { return pads }
+        let byName = pads.filter {
+            fold($0.name).contains(needle) || hangulInitials(of: $0.name).contains(needle)
+        }
+        let named = Set(byName.map(\.id))
+        let byText = pads.filter { !named.contains($0.id) && fold($0.text).contains(needle) }
+        return byName + byText
+    }
+
+    /// The first line with something on it, without its Markdown marker, for
+    /// the second line of a sidebar row.
+    static func preview(of text: String, limit: Int = 80) -> String {
+        let line = text.split(whereSeparator: \.isNewline)
+            .lazy
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty } ?? ""
+        var trimmed = Substring(line)
+        while let first = trimmed.first, "#->*".contains(first) { trimmed = trimmed.dropFirst() }
+        let cleaned = trimmed.trimmingCharacters(in: .whitespaces)
+        return cleaned.count > limit ? String(cleaned.prefix(limit - 1)) + "…" : cleaned
+    }
+
+    /// The line of a memo that holds what was searched for, shown under its
+    /// name so a row says why it answered. Nil when only the name matched.
+    static func matchingLine(_ query: String, in text: String, limit: Int = 80) -> String? {
+        let needle = fold(query)
+        guard !needle.isEmpty else { return nil }
+        for line in text.split(whereSeparator: \.isNewline) where fold(String(line)).contains(needle) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            return trimmed.count > limit ? String(trimmed.prefix(limit - 1)) + "…" : trimmed
+        }
+        return nil
+    }
+
+    static func hangulInitials(of text: String) -> String {
+        let consonants: [Character] = ["ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ",
+                                       "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"]
+        var result = ""
+        for scalar in text.precomposedStringWithCanonicalMapping.unicodeScalars
+        where (0xAC00...0xD7A3).contains(scalar.value) {
+            result.append(consonants[Int((scalar.value - 0xAC00) / 588)])
+        }
+        return result
+    }
+
+    private static func fold(_ text: String) -> String {
+        text.precomposedStringWithCanonicalMapping
+            .folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

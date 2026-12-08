@@ -24,6 +24,9 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     /// while the pad is up.
     @Published private(set) var marksExpanded = false
     @Published private(set) var pads: [ScratchpadPad] = []
+    /// A memo folder is set: the pad lists its files in a sidebar instead of
+    /// showing tabs, and keeps no limit of its own on how many there are.
+    @Published private(set) var isFolderMode = false
     @Published private(set) var selectedPadID: UUID?
     /// Both pads show this in place until a write succeeds again.
     @Published private(set) var saveFailed = false
@@ -48,8 +51,7 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     private weak var textView: NSTextView?
     private var pendingSave: DispatchWorkItem?
     private var document: ScratchpadDocument?
-    private var store = ScratchpadStore(directoryURL: PrivateFileStore.containerURL,
-                                        defaults: .standard)
+    private var store = ScratchpadService.makeStore()
     private var hasLoaded = false
     private var isReplacingText = false
     private(set) var modalInteractionActive = false
@@ -57,6 +59,65 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     private override init() {
         super.init()
         hotkey.onPress = { [weak self] in self?.toggle() }
+        isFolderMode = Self.memoFolderURL != nil
+        ScratchpadDocument.configure(folderMode: isFolderMode)
+    }
+
+    /// The folder chosen in Settings, while it is set.
+    static var memoFolderURL: URL? {
+        let path = UserDefaults.standard.string(forKey: DefaultsKey.scratchpadFolder) ?? ""
+        return path.isEmpty ? nil : URL(fileURLWithPath: path, isDirectory: true)
+    }
+
+    private static func makeStore() -> ScratchpadStore {
+        ScratchpadStore(directoryURL: PrivateFileStore.containerURL, defaults: .standard,
+                        folderURL: memoFolderURL)
+    }
+
+    /// Settings chose another folder, or none: what is open is written where
+    /// it came from first, then the pad reads its new home.
+    func memoFolderDidChange() {
+        if hasLoaded { flushSave() }
+        pendingSave?.cancel()
+        pendingSave = nil
+        hasLoaded = false
+        document = nil
+        isFolderMode = Self.memoFolderURL != nil
+        ScratchpadDocument.configure(folderMode: isFolderMode)
+        UserDefaults.standard.removeObject(forKey: DefaultsKey.scratchpadFolderSelection)
+        store = Self.makeStore()
+        if isVisible {
+            loadApplyingRetention()
+            if let panel { fitForMode(panel) }
+        } else {
+            pads = []
+            selectedPadID = nil
+        }
+    }
+
+    /// Every memo, read if the pad has not been opened yet, for the Command
+    /// Bar to search.
+    func searchablePads() -> [ScratchpadPad] {
+        if !hasLoaded { loadApplyingRetention() }
+        return pads
+    }
+
+    /// Opens the pad on one memo, from a Command Bar row.
+    func open(padID: UUID) {
+        show()
+        guard pads.contains(where: { $0.id == padID }) else { return }
+        selectPad(padID)
+    }
+
+    /// Shows a memo's file in Finder. Nothing to show before it is written.
+    func revealPad(_ id: UUID) {
+        flushSave()
+        guard let url = store.fileURL(for: id) else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    func canRevealPad(_ id: UUID) -> Bool {
+        store.fileURL(for: id) != nil
     }
 
     func syncWithPreferences() {
@@ -121,6 +182,7 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
             return
         }
         let panel = ensurePanel()
+        fitForMode(panel)
         installMonitors(for: panel)
         // The pad keeps the spot and size the user gave it while the app
         // runs; it only re-centers when that spot is no longer on any screen.
@@ -266,7 +328,7 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         pendingSave = nil
         hasLoaded = false
         document = nil
-        store = ScratchpadStore(directoryURL: PrivateFileStore.containerURL, defaults: .standard)
+        store = Self.makeStore()
     }
 
     // MARK: - Actions
@@ -504,6 +566,15 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         center(panel)
         self.panel = panel
         return panel
+    }
+
+    /// The sidebar needs room beside the text, so a memo folder widens a pad
+    /// left at the tab layout's size. A pad already wide enough keeps its size.
+    private func fitForMode(_ panel: NSPanel) {
+        guard isFolderMode, panel.frame.width < 520 else { return }
+        var frame = panel.frame
+        frame.size = NSSize(width: 620, height: max(frame.height, 400))
+        panel.setFrame(frame, display: true)
     }
 
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {

@@ -607,7 +607,7 @@ enum CommandBarFeatureTests {
 
         suite.expect(CommandBarSource.allCases.map(\.rawValue) == [
             "actions", "apps", "menus", "windows", "quitApps", "uninstallApps", "settingsPages",
-            "macSettings", "snippets", "clipboard", "emoji", "folders", "answers", "calculator",
+            "macSettings", "snippets", "clipboard", "memos", "emoji", "folders", "answers", "calculator",
             "generator", "dictionary", "webSearch", "selection", "links", "files", "killProcess",
         ], "source ids are stable (they persist inside the disabled list)")
         // The four rows that open another category are built as the app's

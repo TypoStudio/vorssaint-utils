@@ -25,6 +25,7 @@ struct QuickToolsSettings: View {
     @AppStorage(DefaultsKey.scratchpadCloseOnClickOutside) private var scratchpadCloseOnClickOutside = true
     @AppStorage(DefaultsKey.scratchpadBackgroundOpacity) private var scratchpadBackgroundOpacity = 0.0
     @AppStorage(DefaultsKey.scratchpadTextSize) private var scratchpadTextSize = ScratchpadSupport.defaultTextSize
+    @AppStorage(DefaultsKey.scratchpadFolder) private var scratchpadFolder = ""
     @AppStorage(DefaultsKey.micMuteMenuBarIndicator) private var micMenuBarIndicator = false
     @AppStorage(DefaultsKey.cleaningModeKeepScreenVisible) private var cleaningModeKeepScreenVisible = false
 
@@ -258,6 +259,29 @@ struct QuickToolsSettings: View {
                     Text(FeatureStrings.scratchpad(l10n.language).panelCaption)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    LabeledContent(FeatureStrings.scratchpad(l10n.language).memoFolder) {
+                        HStack(spacing: 6) {
+                            if !scratchpadFolder.isEmpty {
+                                Text((scratchpadFolder as NSString).abbreviatingWithTildeInPath)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                    .foregroundStyle(.secondary)
+                                    .help(scratchpadFolder)
+                            }
+                            Button(FeatureStrings.scratchpad(l10n.language).chooseFolder) {
+                                chooseMemoFolder()
+                            }
+                            if !scratchpadFolder.isEmpty {
+                                Button(FeatureStrings.scratchpad(l10n.language).useTabs) {
+                                    scratchpadFolder = ""
+                                    ScratchpadService.shared.memoFolderDidChange()
+                                }
+                            }
+                        }
+                    }
+                    Text(FeatureStrings.scratchpad(l10n.language).memoFolderCaption)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     Picker(FeatureStrings.scratchpad(l10n.language).retentionTitle,
                            selection: $scratchpadRetention) {
                         Text(FeatureStrings.scratchpad(l10n.language).retentionNever)
@@ -269,6 +293,9 @@ struct QuickToolsSettings: View {
                         Text(FeatureStrings.scratchpad(l10n.language).retentionMonth)
                             .tag(ScratchpadRetention.month.rawValue)
                     }
+                    // Retention clears pads nobody edits; a memo folder holds the
+                    // person's own files, which it never touches.
+                    .disabled(!scratchpadFolder.isEmpty)
                     Text(FeatureStrings.scratchpad(l10n.language).retentionCaption)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -361,6 +388,20 @@ struct QuickToolsSettings: View {
             get: { ScratchpadSupport.sanitizedBackgroundOpacity(scratchpadBackgroundOpacity) },
             set: { scratchpadBackgroundOpacity = ScratchpadSupport.sanitizedBackgroundOpacity($0) }
         )
+    }
+
+    private func chooseMemoFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = FeatureStrings.scratchpad(l10n.language).chooseFolder
+            .trimmingCharacters(in: CharacterSet(charactersIn: "…."))
+        if !scratchpadFolder.isEmpty { panel.directoryURL = URL(fileURLWithPath: scratchpadFolder) }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        scratchpadFolder = url.path
+        ScratchpadService.shared.memoFolderDidChange()
     }
 
     private var scratchpadTextSizeBinding: Binding<Double> {

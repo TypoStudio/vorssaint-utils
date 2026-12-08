@@ -21,6 +21,8 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
     case macSettings
     case snippets
     case clipboard
+    /// Quick Memo's memos, by name and by what they hold.
+    case memos
     case emoji
     case folders
     case answers
@@ -59,6 +61,7 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
         case .macSettings: return "gearshape.2"
         case .snippets: return "text.append"
         case .clipboard: return "doc.on.clipboard"
+        case .memos: return "note.text"
         case .emoji: return "face.smiling"
         case .folders: return "folder"
         case .answers: return "info.circle"
@@ -86,6 +89,7 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
         case .macSettings: return "macsettings."
         case .snippets: return "snippet."
         case .clipboard: return "clipboard."
+        case .memos: return "memo."
         case .emoji: return "emoji."
         case .folders: return "folder."
         case .answers: return "answer."
@@ -200,7 +204,7 @@ enum CommandBarPreferences {
         case .files, .settingsPages: return -40
         case .apps: return 80
         case .actions, .windows, .quitApps, .uninstallApps, .macSettings, .snippets,
-             .clipboard, .emoji, .folders, .answers, .calculator, .generator, .dictionary, .webSearch,
+             .clipboard, .memos, .emoji, .folders, .answers, .calculator, .generator, .dictionary, .webSearch,
              .selection, .links, .killProcess:
             return 0
         }
@@ -230,7 +234,7 @@ enum CommandBarPreferences {
     /// pinned to one would silently point somewhere else tomorrow.
     static func acceptsAlias(rowID: String) -> Bool {
         switch source(ofRowID: rowID) {
-        case .menus, .windows, .clipboard, .selection, .files, .killProcess, .uninstallApps,
+        case .menus, .windows, .clipboard, .memos, .selection, .files, .killProcess, .uninstallApps,
              .generator, .dictionary, .webSearch:
             return false
         case .actions, .apps, .quitApps, .settingsPages, .macSettings, .snippets, .emoji,
@@ -310,7 +314,7 @@ enum CommandBarPreferences {
     /// again, which reads as the pin being broken.
     static func acceptsPin(rowID: String) -> Bool {
         switch source(ofRowID: rowID) {
-        case .menus, .quitApps, .uninstallApps, .clipboard, .emoji, .selection, .files, .killProcess,
+        case .menus, .quitApps, .uninstallApps, .clipboard, .memos, .emoji, .selection, .files, .killProcess,
              .generator, .dictionary, .webSearch:
             return false
         case .actions, .apps, .windows, .settingsPages, .macSettings, .snippets, .folders,
@@ -371,7 +375,7 @@ enum CommandBarPreferences {
     private static func isHubOwned(_ rowID: String) -> Bool {
         switch source(ofRowID: rowID) {
         case .actions, .settingsPages, .snippets: return true
-        case .apps, .uninstallApps, .menus, .windows, .quitApps, .macSettings, .clipboard, .emoji,
+        case .apps, .uninstallApps, .menus, .windows, .quitApps, .macSettings, .clipboard, .memos, .emoji,
              .folders, .answers, .calculator, .generator, .dictionary, .webSearch, .selection, .links,
              .files, .killProcess:
             return false

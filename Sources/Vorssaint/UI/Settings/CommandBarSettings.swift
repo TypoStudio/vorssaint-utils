@@ -628,6 +628,7 @@ struct CommandBarSettings: View {
         case .selection: return text.sourceSelection
         case .links: return text.linksTitle
         case .files: return text.sourceFiles
+        case .memos: return FeatureStrings.scratchpad(l10n.language).pageTitle
         case .killProcess: return FeatureStrings.killProcess(l10n.language).pageTitle
         }
     }

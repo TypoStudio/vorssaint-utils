@@ -1080,7 +1080,7 @@ final class CommandBarService: ObservableObject {
     /// The chip order. Fixed, so the row never reshuffles under a pointer.
     private static let chipOrder: [CommandBarSource] = [
         .actions, .apps, .clipboard, .windows, .menus, .settingsPages, .macSettings,
-        .snippets, .emoji, .generator, .dictionary, .folders, .files, .links,
+        .snippets, .memos, .emoji, .generator, .dictionary, .folders, .files, .links,
     ]
 
     /// Walks the chips with the arrow keys. Only while the field is empty:
@@ -1187,6 +1187,8 @@ final class CommandBarService: ObservableObject {
             // Neither has rows waiting anywhere to be counted: one lists the
             // commands it answers to, the other has to be given a word first.
             return true
+        case .memos:
+            return AppFeature.scratchpad.isAvailable
         case .files:
             // Decided by the setting, not by the listing: the listing lands a
             // moment after the bar opens and the chip must not appear late.
@@ -1225,6 +1227,8 @@ final class CommandBarService: ObservableObject {
         // network for whatever is typed, not from a list that can be filtered.
         // With nothing typed the Files chip lists what the folders hold,
         // newest first, so a file can be picked or dragged out by sight.
+        case .memos:
+            rows = CommandBarCatalog.memoEntries(matching: "", limit: limit)
         case .files:
             refreshFileIndex()
             rows = fileIndex.isComplete
@@ -1269,6 +1273,7 @@ final class CommandBarService: ObservableObject {
         case .webSearch: return bar.sourceWebSearch
         case .selection: return bar.sourceSelection
         case .files: return bar.sourceFiles
+        case .memos: return FeatureStrings.scratchpad(L10n.shared.language).pageTitle
         case .links: return bar.linksTitle
         case .killProcess: return FeatureStrings.killProcess(L10n.shared.language).pageTitle
         }
@@ -1900,6 +1905,7 @@ final class CommandBarService: ObservableObject {
              .macSettings, .clipboard, .emoji, .calculator, .generator, .dictionary, .webSearch,
              .selection, .files, .killProcess:
             return entry.subtitle.isEmpty ? bar.everythingTitle : entry.subtitle
+        case .memos: return FeatureStrings.scratchpad(L10n.shared.language).pageTitle
         }
     }
 
@@ -1913,7 +1919,7 @@ final class CommandBarService: ObservableObject {
         ("settings.", 4), ("macsettings.", 4), ("clipboard.", 4), ("snippet.", 4),
         // Six, not four: a folder of similarly named files filled four rows
         // with near misses and left the one meant below the cut.
-        ("file.", 6),
+        ("file.", 6), ("memo.", 4),
         // Every switch answers to the same verb, so searching that verb would
         // otherwise fill the list with twenty rows that all read alike.
         ("toggle.", 5),
@@ -2000,6 +2006,8 @@ final class CommandBarService: ObservableObject {
             let hidden = hiddenCache
             let pool = category == .clipboard
                 ? clipboardRows(matching: trimmed, bar: bar, limit: 40)
+                : category == .memos
+                ? CommandBarCatalog.memoEntries(matching: trimmed, limit: 60)
                 : category == .files
                 ? (trimmed.isEmpty
                     ? categoryContent(.files, bar: bar)
@@ -2192,6 +2200,11 @@ final class CommandBarService: ObservableObject {
         }
         pool.append(contentsOf: clipboard)
         pool.append(contentsOf: fileRows)
+        // Memos join once something worth matching is typed; reading every
+        // memo's text for one letter would answer with most of them.
+        if isEnabled(.memos), trimmed.count >= 2 {
+            pool.append(contentsOf: CommandBarCatalog.memoEntries(matching: trimmed, limit: 20))
+        }
 
         // The kind of each surviving row, worked out once: the ranking below
         // needs the same answer and working it out twice would double a walk

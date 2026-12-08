@@ -2061,6 +2061,34 @@ enum CommandBarCatalog {
         }
     }
 
+    // MARK: - Quick Memo
+
+    /// Memos answering what was typed, by name or by a line inside them, and
+    /// with nothing typed (the Memos chip) every memo, newest first in a memo
+    /// folder. A row opens the pad on its memo.
+    static func memoEntries(matching query: String, limit: Int) -> [CommandBarEntry] {
+        guard AppFeature.scratchpad.isAvailable else { return [] }
+        let strings = FeatureStrings.scratchpad(L10n.shared.language)
+        let pads = ScratchpadService.shared.searchablePads()
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        let found = trimmed.isEmpty ? pads : ScratchpadFolderSupport.matching(trimmed, in: pads)
+        return found.prefix(limit).map { pad in
+            let line = ScratchpadFolderSupport.matchingLine(trimmed, in: pad.text)
+            let caption = line ?? ScratchpadFolderSupport.preview(of: String(pad.text.prefix(2_000)))
+            return CommandBarEntry(
+                id: "memo.\(pad.id.uuidString)",
+                title: pad.name,
+                subtitle: caption.isEmpty ? strings.pageTitle : caption,
+                // The line that matched rides along, so the bar's own ranking
+                // keeps a memo found by its text and not only by its name.
+                keywords: [strings.pageTitle, ScratchpadFolderSupport.hangulInitials(of: pad.name),
+                           line ?? ""].joined(separator: " "),
+                icon: .symbol("note.text"),
+                countsUsage: false,
+                run: { _ in afterBeat { ScratchpadService.shared.open(padID: pad.id) } })
+        }
+    }
+
     // MARK: - Shared helpers
 
     /// The pause every surface gives a non-activating panel to leave the
