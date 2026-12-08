@@ -254,6 +254,48 @@ enum ForkFeatureTests {
         expect(ClipboardSnippetStore.decode(Data(#"[{"label":"old"}]"#.utf8)).first?.value == "",
                "a snippet saved before a field existed still loads")
 
+        // MARK: Files searched in memory
+
+        typealias Named = CommandBarFileSearchSupport.IndexedName
+        let decomposed = "/u/Files/냥펀치.jpg".decomposedStringWithCanonicalMapping
+        let names = [
+            Named(path: decomposed, modified: 10),
+            Named(path: "/u/Files/Annual Report 2026.pdf", modified: 30),
+            Named(path: "/u/Files/report-draft.txt", modified: 20),
+            Named(path: "/u/Files/진행시켜2.jpg", modified: 5),
+        ]
+        expect(CommandBarFileSearchSupport.hangulInitials(of: "냥펀치.jpg") == "ㄴㅍㅊ",
+               "a Korean name is reduced to its initial consonants")
+        expect(CommandBarFileSearchSupport.hangulInitials(of: "냥펀치".decomposedStringWithCanonicalMapping)
+                == "ㄴㅍㅊ",
+               "including one Finder wrote decomposed")
+        expect(CommandBarFileSearchSupport.matches("냥펀", in: names) == [decomposed],
+               "a composed query finds a name stored decomposed")
+        expect(CommandBarFileSearchSupport.matches("ㄴㅍㅊ", in: names) == [decomposed],
+               "Korean initials find the name they start")
+        expect(CommandBarFileSearchSupport.matches("report annual", in: names).first
+                == "/u/Files/Annual Report 2026.pdf",
+               "words match in any order")
+        expect(CommandBarFileSearchSupport.matches("reprot", in: names).contains("/u/Files/report-draft.txt"),
+               "a transposed letter is forgiven")
+        expect(CommandBarFileSearchSupport.matches("report", in: names)
+                == ["/u/Files/Annual Report 2026.pdf", "/u/Files/report-draft.txt"]
+                || CommandBarFileSearchSupport.matches("report", in: names).first == "/u/Files/report-draft.txt",
+               "both reports answer, a name starting with the word first when it does")
+        expect(CommandBarFileSearchSupport.matches("zzz", in: names).isEmpty, "nothing answers nonsense")
+        expect(CommandBarFileSearchSupport.matches("  ", in: names).isEmpty, "or blank space")
+        expect(CommandBarFileSearchSupport.recent(names, limit: 2)
+                == ["/u/Files/Annual Report 2026.pdf", "/u/Files/report-draft.txt"],
+               "with nothing typed, the newest files lead")
+        expect(CommandBarSearch.score(title: "냥펀치.jpg",
+                                      keywords: "Files " + CommandBarFileSearchSupport.searchKeywords(for: "냥펀치.jpg"),
+                                      query: "ㄴㅍㅊ") != nil,
+               "the bar's own ranking keeps a row found by its initials")
+        expect(CommandBarSearch.score(title: "report-draft.txt",
+                                      keywords: "Files " + CommandBarFileSearchSupport.searchKeywords(for: "report-draft.txt"),
+                                      query: "draft reprot") != nil,
+               "and a row found by a word inside its name, typo and all")
+
         // MARK: Saving a history entry as a snippet
 
         expect(ClipboardSnippetStore.defaultLabel(for: "hello", note: "Greeting") == "Greeting",

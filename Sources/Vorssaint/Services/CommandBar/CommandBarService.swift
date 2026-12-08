@@ -181,6 +181,8 @@ final class CommandBarService: ObservableObject {
     private var catalog: [CommandBarEntry] = [] { didSet { foldedSections[.catalog] = nil } }
     let scriptRunner = CommandBarScriptRunner()
     let fileSearch = CommandBarFileSearch()
+    /// The chosen folders' names, held in memory while they fit.
+    private let fileIndex = CommandBarFileIndex()
     let dictionary = CommandBarDictionaryLookup()
     /// The last value a generator query produced, kept for exactly the letters
     /// that produced it. A password redrawn is a different password, and the
@@ -302,6 +304,10 @@ final class CommandBarService: ObservableObject {
         emojiHotkey.onPress = { [weak self] in self?.toggleEmoji() }
         scriptRunner.onResult = { [weak self] in self?.refreshResults() }
         fileSearch.onResult = { [weak self] in self?.refreshResults() }
+        fileIndex.onReady = { [weak self] in
+            guard let self, self.isVisible else { return }
+            self.refreshResults()
+        }
         dictionary.onResult = { [weak self] in self?.refreshResults() }
     }
 
@@ -476,6 +482,7 @@ final class CommandBarService: ObservableObject {
         deferredRowShortcut.cancel()
         scriptRunner.reset()
         fileSearch.reset()
+        refreshFileIndex()
         dictionary.reset()
         generatorAnswer = nil
         let id = UUID()
@@ -1073,7 +1080,7 @@ final class CommandBarService: ObservableObject {
     /// The chip order. Fixed, so the row never reshuffles under a pointer.
     private static let chipOrder: [CommandBarSource] = [
         .actions, .apps, .clipboard, .windows, .menus, .settingsPages, .macSettings,
-        .snippets, .emoji, .generator, .dictionary, .folders, .links,
+        .snippets, .emoji, .generator, .dictionary, .folders, .files, .links,
     ]
 
     /// Walks the chips with the arrow keys. Only while the field is empty:
@@ -1180,7 +1187,11 @@ final class CommandBarService: ObservableObject {
             // Neither has rows waiting anywhere to be counted: one lists the
             // commands it answers to, the other has to be given a word first.
             return true
-        case .quitApps, .uninstallApps, .answers, .calculator, .selection, .files, .webSearch:
+        case .files:
+            // Decided by the setting, not by the listing: the listing lands a
+            // moment after the bar opens and the chip must not appear late.
+            return fileScopesConfigured
+        case .quitApps, .uninstallApps, .answers, .calculator, .selection, .webSearch:
             return false
         }
     }
@@ -1212,7 +1223,15 @@ final class CommandBarService: ObservableObject {
             rows = CommandBarCatalog.commandEntries(for: .generator, bar: bar)
         // The dictionary is answered before this point: its rows come from the
         // network for whatever is typed, not from a list that can be filtered.
-        case .dictionary, .webSearch, .quitApps, .answers, .calculator, .selection, .files:
+        // With nothing typed the Files chip lists what the folders hold,
+        // newest first, so a file can be picked or dragged out by sight.
+        case .files:
+            refreshFileIndex()
+            rows = fileIndex.isComplete
+                ? CommandBarCatalog.fileEntries(
+                    CommandBarFileSearchSupport.recent(fileIndex.items, limit: limit), bar: bar)
+                : []
+        case .dictionary, .webSearch, .quitApps, .answers, .calculator, .selection:
             rows = []
         }
         return rows.filter { !hidden.contains($0.stableKey) }
@@ -1259,6 +1278,28 @@ final class CommandBarService: ObservableObject {
         source.isAlwaysOn || !disabledCache.contains(source)
     }
 
+    /// Lists the chosen folders again when the last listing has gone stale.
+    private func refreshFileIndex() {
+        guard isEnabled(.files), !fileScopeCache.isEmpty else { return }
+        fileIndex.refresh(scopes: fileScopeCache, patterns: fileIgnoreCache)
+    }
+
+    /// The files that answer a query: from memory once the folders are
+    /// listed, otherwise from Spotlight per query the way the bar always
+    /// asked. Nil while that answer is still on its way.
+    private func filePaths(for query: String) -> [String]? {
+        if fileIndex.isComplete {
+            fileSearch.cancelPending()
+            return CommandBarFileSearchSupport.matches(query, in: fileIndex.items)
+        }
+        if let paths = fileSearch.cachedPaths(for: query) {
+            fileSearch.cancelPending()
+            return paths
+        }
+        fileSearch.schedule(query: query, scopes: fileScopeCache, patterns: fileIgnoreCache)
+        return nil
+    }
+
     /// What the person pinned and what they bound, kept in memory. Both are
     /// asked once per row on every single render of the list, and reading them
     /// from disk there means parsing the same JSON ninety times for one frame.
@@ -1285,6 +1326,8 @@ final class CommandBarService: ObservableObject {
     private var fileScopeCache: [String] = []
     private var fileIgnoreCache: [String] = []
     private var fileSearchPreferenceSignature: String?
+    /// Files is on and names at least one folder, read with the setting.
+    private var fileScopesConfigured = false
     private var fileScopeLoadGeneration = 0
 
     private func reloadPreferenceCaches() {
@@ -1316,12 +1359,14 @@ final class CommandBarService: ObservableObject {
         fileScopeLoadGeneration &+= 1
         let loadGeneration = fileScopeLoadGeneration
         fileSearch.reset()
+        fileIndex.reset()
         fileScopeCache = []
         fileIgnoreCache = enabled
             ? CommandBarFileSearchSupport.shippedIgnores
                 + CommandBarFileSearchSupport.decodeList(ignoresRaw)
             : []
         let saved = CommandBarFileSearchSupport.decodeList(scopesRaw)
+        fileScopesConfigured = enabled && !saved.isEmpty
         guard enabled, !saved.isEmpty else { return }
         let home = NSHomeDirectory()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -1334,7 +1379,10 @@ final class CommandBarService: ObservableObject {
             DispatchQueue.main.async {
                 guard let self, self.fileScopeLoadGeneration == loadGeneration else { return }
                 self.fileScopeCache = scopes
-                if self.isVisible { self.refreshResults() }
+                if self.isVisible {
+                    self.refreshFileIndex()
+                    self.refreshResults()
+                }
             }
         }
     }
@@ -1863,7 +1911,9 @@ final class CommandBarService: ObservableObject {
     private static let kindLimits: [(prefix: String, limit: Int)] = [
         ("app.", 5), ("window.", 4), ("quit.", 3), ("menu.", 5), ("emoji.", 6),
         ("settings.", 4), ("macsettings.", 4), ("clipboard.", 4), ("snippet.", 4),
-        ("file.", 4),
+        // Six, not four: a folder of similarly named files filled four rows
+        // with near misses and left the one meant below the cut.
+        ("file.", 6),
         // Every switch answers to the same verb, so searching that verb would
         // otherwise fill the list with twenty rows that all read alike.
         ("toggle.", 5),
@@ -1929,8 +1979,9 @@ final class CommandBarService: ObservableObject {
             scriptRunner.cancelPending()
             // A search inside one category is not a search for files, so any
             // pending one goes: it would land on a list that has no room for
-            // it and refresh the bar for nothing.
-            fileSearch.cancelPending()
+            // it and refresh the bar for nothing. The Files chip is the one
+            // category that is exactly that search.
+            if category != .files { fileSearch.cancelPending() }
             // The dictionary chip is the one category whose rows are not a
             // list to filter: whatever is typed inside it IS the word, asked
             // for without the trigger the search path needs.
@@ -1949,6 +2000,10 @@ final class CommandBarService: ObservableObject {
             let hidden = hiddenCache
             let pool = category == .clipboard
                 ? clipboardRows(matching: trimmed, bar: bar, limit: 40)
+                : category == .files
+                ? (trimmed.isEmpty
+                    ? categoryContent(.files, bar: bar)
+                    : CommandBarCatalog.fileEntries(filePaths(for: trimmed) ?? [], bar: bar))
                 // A row the person hid stays hidden here too; the browse path
                 // filters it and searching inside the category must agree.
                 .filter { !hidden.contains($0.stableKey) }
@@ -2079,13 +2134,8 @@ final class CommandBarService: ObservableObject {
         // the list, the way a saved script's answer does.
         var fileRows: [CommandBarEntry] = []
         if isEnabled(.files), !fileScopeCache.isEmpty {
-            if let paths = fileSearch.cachedPaths(for: trimmed) {
-                fileSearch.cancelPending()
+            if let paths = filePaths(for: trimmed) {
                 fileRows = CommandBarCatalog.fileEntries(paths, bar: bar)
-            } else {
-                fileSearch.schedule(query: trimmed,
-                                    scopes: fileScopeCache,
-                                    patterns: fileIgnoreCache)
             }
         } else {
             fileSearch.cancelPending()

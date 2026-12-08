@@ -983,7 +983,10 @@ enum CommandBarCatalog {
                 id: "file.\(path)",
                 title: url.lastPathComponent,
                 subtitle: folder,
-                keywords: bar.sourceFiles,
+                // The name's own words and Hangul initials ride along, so a
+                // typo in "report-draft" and "ㄴㅍㅊ" for "냥펀치" both rank.
+                keywords: bar.sourceFiles + " "
+                    + CommandBarFileSearchSupport.searchKeywords(for: url.lastPathComponent),
                 icon: .filePath(path),
                 countsUsage: false,
                 revealPath: path,

@@ -181,6 +181,93 @@ enum CommandBarFileSearchSupport {
         return result
     }
 
+    // MARK: - Names held in memory
+
+    /// One name under the chosen folders, folded once when the folders are
+    /// read so a keystroke only compares.
+    struct IndexedName: Equatable {
+        let path: String
+        let normalizedName: String
+        /// The name split at its separators, plus its Hangul initials, so
+        /// "draft" is a word of "report-draft.txt" and "ㄴㅍㅊ" finds "냥펀치".
+        let keywords: String
+        /// Seconds since 1970; the newest leads a list nothing was typed for.
+        let modified: Double
+
+        init(path: String, modified: Double) {
+            self.path = path
+            // Finder writes Korean names decomposed. Composed here so the
+            // name folds the same way the typed query does.
+            let name = (path as NSString).lastPathComponent.precomposedStringWithCanonicalMapping
+            normalizedName = CommandBarSearch.normalized(name)
+            keywords = CommandBarSearch.normalized(CommandBarFileSearchSupport.searchKeywords(for: name))
+            self.modified = modified
+        }
+    }
+
+    /// How many names the folders may hold and still be searched in memory.
+    /// Past it the folders are broad enough that Spotlight is asked per query
+    /// instead, the way it always was.
+    static let indexLimit = 20_000
+
+    /// The names that answer the query, best first, through the same scoring
+    /// every other row of the bar uses: any order of words, a typo forgiven,
+    /// case, accents and Unicode normalization set aside. A tie goes to the
+    /// file touched last.
+    static func matches(_ query: String, in items: [IndexedName], limit: Int = resultLimit) -> [String] {
+        let normalizedQuery = CommandBarSearch.normalized(query.precomposedStringWithCanonicalMapping)
+        guard !normalizedQuery.isEmpty else { return [] }
+        return items
+            .compactMap { item -> (IndexedName, Int)? in
+                guard let score = CommandBarSearch.score(normalizedTitle: item.normalizedName,
+                                                         normalizedKeywords: item.keywords,
+                                                         normalizedQuery: normalizedQuery)
+                else { return nil }
+                return (item, score)
+            }
+            .sorted {
+                if $0.1 != $1.1 { return $0.1 > $1.1 }
+                if $0.0.modified != $1.0.modified { return $0.0.modified > $1.0.modified }
+                return $0.0.path < $1.0.path
+            }
+            .prefix(limit)
+            .map(\.0.path)
+    }
+
+    /// What the folders hold, newest first: the list the Files chip shows
+    /// before anything is typed.
+    static func recent(_ items: [IndexedName], limit: Int) -> [String] {
+        items
+            .sorted { $0.modified != $1.modified ? $0.modified > $1.modified : $0.path < $1.path }
+            .prefix(limit)
+            .map(\.path)
+    }
+
+    /// What a file name also answers to: its words split at the characters
+    /// names use instead of spaces, and its Hangul initials. The bar forgives
+    /// a typo only inside a word, and "report-draft.txt" is otherwise one.
+    static func searchKeywords(for name: String) -> String {
+        let separators = CharacterSet(charactersIn: "-_.,+()[]{}")
+        let spaced = name.precomposedStringWithCanonicalMapping.unicodeScalars
+            .map { separators.contains($0) ? " " : String($0) }
+            .joined()
+        let initials = hangulInitials(of: name)
+        return initials.isEmpty ? spaced : spaced + " " + initials
+    }
+
+    /// The initial consonant of every Hangul syllable, written as the lone
+    /// consonants a Korean keyboard types. Everything else is dropped.
+    static func hangulInitials(of text: String) -> String {
+        let consonants: [Character] = ["ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ",
+                                       "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"]
+        var result = ""
+        for scalar in text.precomposedStringWithCanonicalMapping.unicodeScalars
+        where (0xAC00...0xD7A3).contains(scalar.value) {
+            result.append(consonants[Int((scalar.value - 0xAC00) / 588)])
+        }
+        return result
+    }
+
     // MARK: - What is stored
 
     /// One path or pattern per line, which is what makes the lists readable in
