@@ -33,6 +33,12 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     /// Bumped when Command-W asks the view to close the selected tab
     /// (so confirmation stays in SwiftUI).
     @Published private(set) var keyboardCloseSelectedPadSerial = 0
+    /// What the memo sidebar searches for, also marked in the editor. A
+    /// Command Bar search that opens a memo hands its words over here.
+    @Published var memoQuery = ""
+    /// Bumped when the pad comes up on its memo list, for the view to put
+    /// the keyboard in the sidebar's search field.
+    @Published private(set) var searchFocusSerial = 0
     @Published var text = "" {
         didSet {
             guard hasLoaded, !isReplacingText, var document else { return }
@@ -102,11 +108,23 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         return pads
     }
 
-    /// Opens the pad on one memo, from a Command Bar row.
-    func open(padID: UUID) {
-        show()
-        guard pads.contains(where: { $0.id == padID }) else { return }
-        selectPad(padID)
+    /// Opens the pad on one memo, from a Command Bar row, with what was
+    /// searched for marked in it and the first place it shows in view.
+    func open(padID: UUID, query: String = "") {
+        present(allowsIsland: true, focusesSearch: false)
+        memoQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        focusPad(padID)
+    }
+
+    /// Puts the keyboard in one memo, at the first place the search shows in
+    /// it: a sidebar row's Return, and the Command Bar's.
+    func focusPad(_ id: UUID) {
+        guard pads.contains(where: { $0.id == id }) else { return }
+        if id == selectedPadID {
+            focusText()
+        } else {
+            selectPad(id)
+        }
     }
 
     /// Shows a memo's file in Finder. Nothing to show before it is written.
@@ -163,15 +181,23 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     /// The island's own open action passes false: it moves the document out
     /// to the floating pad instead of routing it back into the island.
     func show(allowsIsland: Bool = true) {
+        present(allowsIsland: allowsIsland, focusesSearch: true)
+    }
+
+    /// With a memo folder the pad opens on its list, keyboard in the search
+    /// field; `focusesSearch` false is for a caller that picks the memo.
+    private func present(allowsIsland: Bool, focusesSearch: Bool) {
         guard AppFeature.scratchpad.isAvailable, !modalInteractionActive else { return }
         if allowsIsland, NotchService.shared.showScratchpad() {
             if isVisible { hide() }
             return
         }
         if isVisible {
-            focusText(requiresKeyWindow: false)
+            focusEntry(searchFirst: focusesSearch)
             return
         }
+        // A search is for one visit: the pad opens on every memo again.
+        memoQuery = ""
         isPreviewing = false
         marksExpanded = false
         isPinned = !closesOnClickOutside
@@ -191,7 +217,7 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         }
         panel.alphaValue = 0
         panel.orderFrontRegardless()
-        focusText(requiresKeyWindow: false)
+        focusEntry(searchFirst: focusesSearch)
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.13
             panel.animator().alphaValue = 1
@@ -501,18 +527,52 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
 
     var previewDocument: (text: String, editor: NSTextView?) { (text, textView) }
 
+    private func focusEntry(searchFirst: Bool) {
+        if searchFirst, isFolderMode {
+            focusSearch()
+        } else {
+            focusText(requiresKeyWindow: false)
+        }
+    }
+
+    private func focusSearch() {
+        guard let panel, panel.isVisible else { return }
+        panel.makeKey()
+        DispatchQueue.main.async { [weak self] in
+            self?.searchFocusSerial += 1
+        }
+    }
+
     /// Document actions keep focus in their host. Only an explicit show may
     /// bring the floating pad forward while the island or another app is key.
     private func focusText(requiresKeyWindow: Bool = true) {
         guard let panel, panel.isVisible, !requiresKeyWindow || panel.isKeyWindow else { return }
         panel.makeKey()
+        placeCaret(attempts: 3)
+    }
+
+    /// The caret goes after the first place the search shows, or at the end.
+    /// A memo just selected reaches the text view on SwiftUI's next pass, so
+    /// a view still holding the old text is given a few more turns.
+    private func placeCaret(attempts: Int) {
         DispatchQueue.main.async { [weak self] in
             guard let self, let panel = self.panel, panel.isVisible, panel.isKeyWindow,
                   let textView = self.textView else { return }
+            if textView.string != self.text, attempts > 1 {
+                self.placeCaret(attempts: attempts - 1)
+                return
+            }
             panel.makeFirstResponder(textView)
-            let end = NSRange(location: (textView.string as NSString).length, length: 0)
-            textView.setSelectedRange(end)
-            textView.scrollRangeToVisible(end)
+            if let match = ScratchpadFolderSupport.highlightRanges(of: self.memoQuery,
+                                                                   in: textView.string, limit: 1).first {
+                textView.setSelectedRange(NSRange(location: NSMaxRange(match), length: 0))
+                textView.scrollRangeToVisible(match)
+                textView.showFindIndicator(for: match)
+            } else {
+                let end = NSRange(location: (textView.string as NSString).length, length: 0)
+                textView.setSelectedRange(end)
+                textView.scrollRangeToVisible(end)
+            }
         }
     }
 
@@ -671,6 +731,11 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
                 // The find bar puts itself away on Esc and hands the keyboard
                 // back to the text; the pad hides on the next one.
                 if PlainTextEditor.findBarHasKeyboard(in: panel) { return event }
+                // In the memo search, Esc takes the search back first.
+                if !self.memoQuery.isEmpty, Self.textFieldHasKeyboard(in: panel) {
+                    self.memoQuery = ""
+                    return nil
+                }
                 self.hide()
                 return nil
             }
@@ -711,6 +776,12 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
                 self.hide()
             }
         }
+    }
+
+    /// A one-line field (the memo search) has the keyboard, not the text.
+    private static func textFieldHasKeyboard(in panel: NSPanel) -> Bool {
+        guard let field = panel.firstResponder as? NSTextView, field.isFieldEditor else { return false }
+        return field.delegate is NSTextField
     }
 
     /// A click on the pad's own edge (its resize border) still belongs to it.

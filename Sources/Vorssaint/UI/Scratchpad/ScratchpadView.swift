@@ -16,7 +16,7 @@ struct ScratchpadView: View {
     @State private var renameDraft = ""
 
     @State private var hoveredPadID: UUID?
-    @State private var memoQuery = ""
+    @FocusState private var searchFocused: Bool
 
     private var text: ScratchpadFeatureStrings { FeatureStrings.scratchpad(l10n.language) }
     private var isEmpty: Bool { service.text.isEmpty }
@@ -100,14 +100,23 @@ struct ScratchpadView: View {
     // MARK: - Memo folder sidebar
 
     private var sidebar: some View {
-        let memos = ScratchpadFolderSupport.matching(memoQuery, in: service.pads)
+        let memos = ScratchpadFolderSupport.matching(service.memoQuery, in: service.pads)
         return VStack(spacing: 0) {
             HStack(spacing: 4) {
-                TextField(text.searchMemos, text: $memoQuery)
+                TextField(text.searchMemos, text: $service.memoQuery)
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.small)
+                    .focused($searchFocused)
+                    // Return opens the memo at the top, at what was searched for.
+                    .onSubmit {
+                        guard let first = memos.first else { return }
+                        service.focusPad(first.id)
+                    }
+                    .onChange(of: service.searchFocusSerial) { _, _ in
+                        searchFocused = true
+                    }
                 Button {
-                    memoQuery = ""
+                    service.memoQuery = ""
                     service.createPad(defaultName: text.pageTitle)
                 } label: {
                     Image(systemName: "square.and.pencil")
@@ -155,11 +164,15 @@ struct ScratchpadView: View {
     private func memoRow(_ pad: ScratchpadPad) -> some View {
         let selected = service.selectedPadID == pad.id
         let hovered = hoveredPadID == pad.id
+        let query = service.memoQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        // While searching, a row shows the line that answered, not the first.
+        let caption = (query.isEmpty ? nil : ScratchpadFolderSupport.matchingLine(query, in: pad.text))
+            ?? ScratchpadFolderSupport.preview(of: String(pad.text.prefix(2_000)))
         return Button {
-            service.selectPad(pad.id)
+            service.focusPad(pad.id)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(pad.name)
+                Text(Self.highlighted(pad.name, query, initials: true))
                     .font(.system(size: 11.5, weight: .semibold))
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -167,7 +180,7 @@ struct ScratchpadView: View {
                     if let modified = pad.modifiedAt {
                         Text(Self.memoDate(modified))
                     }
-                    Text(ScratchpadFolderSupport.preview(of: String(pad.text.prefix(2_000))))
+                    Text(Self.highlighted(caption, query))
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
@@ -203,6 +216,29 @@ struct ScratchpadView: View {
         }
         .accessibilityLabel(pad.name)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// The search marked in a row the way the editor marks it.
+    private static func highlighted(_ string: String, _ query: String,
+                                    initials: Bool = false) -> AttributedString {
+        let ranges = ScratchpadFolderSupport.highlightRanges(of: query, in: string,
+                                                             initials: initials, limit: 20)
+        guard !ranges.isEmpty else { return AttributedString(string) }
+        let source = string as NSString
+        var result = AttributedString()
+        var cursor = 0
+        for range in ranges {
+            if range.location > cursor {
+                result += AttributedString(source.substring(
+                    with: NSRange(location: cursor, length: range.location - cursor)))
+            }
+            var hit = AttributedString(source.substring(with: range))
+            hit.backgroundColor = Color(nsColor: PlainTextEditor.highlightColor)
+            result += hit
+            cursor = NSMaxRange(range)
+        }
+        if cursor < source.length { result += AttributedString(source.substring(from: cursor)) }
+        return result
     }
 
     /// The time for a memo touched today, the date for anything older.
@@ -429,6 +465,7 @@ struct ScratchpadView: View {
                             continuesLists: true,
                             onCommandReturn: { service.togglePreview() },
                             isActive: !service.isPreviewing,
+                            highlightQuery: service.memoQuery,
                             onCreate: { view in
                                 PlainTextEditor.trackDocument(in: view, text: service.$text) { [service] in service.selectedPadID }
                                 service.registerTextView(view)

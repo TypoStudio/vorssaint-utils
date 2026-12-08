@@ -358,6 +358,28 @@ enum ForkFeatureTests {
         expect(Folder.matchingLine("cow", in: "# Launch\nmilk the cow") == "milk the cow",
                "a Command Bar row shows the line that answered")
         expect(Folder.matchingLine("zzz", in: "anything") == nil, "and none when only the name did")
+        let longLine = String(repeating: "filler ", count: 30) + "the needle here"
+        let cut = Folder.matchingLine("needle", in: longLine) ?? ""
+        expect(cut.hasPrefix("…") && cut.contains("needle") && cut.count <= 80,
+               "a long line is cut around what answered, so it still shows")
+        expect(Folder.matchingLine("filler", in: longLine)?.hasPrefix("filler") == true,
+               "and from its start when the answer is near it")
+
+        expect(Folder.highlightRanges(of: "Milk", in: "milk and MILK") == [NSRange(location: 0, length: 4),
+                                                                         NSRange(location: 9, length: 4)],
+               "every place a search shows is marked, case aside")
+        expect(Folder.highlightRanges(of: " ", in: "a b").isEmpty, "a blank search marks nothing")
+        expect(Folder.highlightRanges(of: "cafe", in: "café") == [NSRange(location: 0, length: 4)],
+               "accents are set aside as the sidebar sets them aside")
+        let decomposedText = "우유와 계란".decomposedStringWithCanonicalMapping
+        expect(Folder.highlightRanges(of: "계란", in: decomposedText).count == 1,
+               "a decomposed Korean text is marked by a composed search")
+        expect(Folder.highlightRanges(of: "ㅈㅂㄱ", in: "내 장보기", initials: true)
+                == [NSRange(location: 2, length: 3)],
+               "Hangul initials mark the syllables they stand for in a name")
+        expect(Folder.highlightRanges(of: "ㅈㅂㄱ", in: "내 장보기").isEmpty,
+               "but not in a text, where one initial would mark most of it")
+        expect(Folder.highlightRanges(of: "a", in: "aaaa", limit: 2).count == 2, "marks stop at the limit")
 
         ScratchpadDocument.configure(folderMode: true)
         let many = ScratchpadDocument(

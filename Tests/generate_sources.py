@@ -2035,6 +2035,7 @@ def main():
           + declaration(scratchpad_service, "    func toggleTask(")
           + "}\nextension NotchCompactTests.Floating {\n"
           + declaration(scratchpad_service, "    private func focusText(").replace("private func", "func", 1)
+          + declaration(scratchpad_service, "    private func placeCaret(").replace("private func", "func", 1)
           + "}\nextension NotchCompactTests.Embedded {\n"
           + declaration(scratchpad_view, "    private func focusEditor(").replace("private func", "func", 1)
           + "}\nextension NotchCompactTests.Page {\n"

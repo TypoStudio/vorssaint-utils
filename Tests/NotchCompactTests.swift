@@ -190,10 +190,13 @@ enum NotchCompactTests {
         var enclosingScrollView: EditorScrollView? = EditorScrollView()
         func setSelectedRange(_ range: NSRange) {}
         func scrollRangeToVisible(_ range: NSRange) {}
+        func showFindIndicator(for range: NSRange) {}
     }
     final class Floating {
         var panel: Window? = Window()
         var textView: TextView? = TextView()
+        var text = "note"
+        var memoQuery = ""
     }
     final class Embedded {
         class Handle { var view: TextView? = TextView() }

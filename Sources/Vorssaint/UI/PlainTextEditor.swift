@@ -20,6 +20,9 @@ struct PlainTextEditor: NSViewRepresentable {
     /// the number instead of a copy of AppKit's default.
     static let defaultFontSize: CGFloat = 13
     static let lineFragmentPadding: CGFloat = 5
+    /// The background a search puts behind what it found: the system's find
+    /// yellow, light enough to keep white or black text readable on it.
+    static let highlightColor = NSColor.systemYellow.withAlphaComponent(0.38)
 
     /// The point size this editor draws at. Callers that overlay their own
     /// text pass the same number rather than the default, or the placeholder
@@ -66,6 +69,10 @@ struct PlainTextEditor: NSViewRepresentable {
     var isActive = true
     /// Handed the text view once, for callers that need to reach it later.
     var onCreate: ((NSTextView) -> Void)?
+    /// Every place this shows in the text gets `highlightColor` behind it.
+    /// It is painted over the layout, never stored in the text, so neither
+    /// undo nor saving sees it.
+    var highlightQuery = ""
 
     init(text: Binding<String>,
          fontSize: CGFloat = PlainTextEditor.defaultFontSize,
@@ -77,6 +84,7 @@ struct PlainTextEditor: NSViewRepresentable {
          continuesLists: Bool = false,
          onCommandReturn: (() -> Void)? = nil,
          isActive: Bool = true,
+         highlightQuery: String = "",
          onCreate: ((NSTextView) -> Void)? = nil) {
         self._text = text
         self.fontSize = fontSize
@@ -89,6 +97,7 @@ struct PlainTextEditor: NSViewRepresentable {
         self.onCommandReturn = onCommandReturn
         self.isActive = isActive
         self.onCreate = onCreate
+        self.highlightQuery = highlightQuery
     }
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -130,6 +139,8 @@ struct PlainTextEditor: NSViewRepresentable {
         context.coordinator.continuesLists = continuesLists
         context.coordinator.onCommandReturn = onCommandReturn
         context.coordinator.installLineMoveMonitor(for: textView)
+        context.coordinator.highlightQuery = highlightQuery
+        context.coordinator.paintHighlights(in: textView)
         onCreate?(textView)
         return scroll
     }
@@ -171,6 +182,8 @@ struct PlainTextEditor: NSViewRepresentable {
             // editor's current position. Resetting it can hide a saved match.
             if !view.isHiddenOrHasHiddenAncestor { view.scroll(.zero) }
             view.string = next
+            // The next update finds the text already in place and leaves it be.
+            coordinator.paintHighlights(in: view)
             if let start = coordinator.departure, start.id == selected,
                Range(start.selection, in: next) != nil {
                 view.setSelectedRange(start.selection)
@@ -212,7 +225,12 @@ struct PlainTextEditor: NSViewRepresentable {
         if textView.font?.pointSize != fontSize {
             textView.font = .systemFont(ofSize: fontSize)
         }
-        guard !textView.hasMarkedText(), !context.coordinator.matches(textView.string, text) else { return }
+        let searchChanged = context.coordinator.highlightQuery != highlightQuery
+        context.coordinator.highlightQuery = highlightQuery
+        guard !textView.hasMarkedText(), !context.coordinator.matches(textView.string, text) else {
+            if searchChanged { context.coordinator.paintHighlights(in: textView) }
+            return
+        }
         // Setting .string posts a selection notification, and answering it
         // here would write state from inside a view update.
         context.coordinator.isApplyingExternalText = true
@@ -222,6 +240,7 @@ struct PlainTextEditor: NSViewRepresentable {
         // entries recorded against the old storage; replaying one would
         // resurrect cleared text or throw a range exception.
         textView.undoManager?.removeAllActions()
+        context.coordinator.paintHighlights(in: textView)
     }
 
     func makeCoordinator() -> Coordinator {
@@ -236,6 +255,8 @@ struct PlainTextEditor: NSViewRepresentable {
         var completesTaskBoxes = false
         var continuesLists = false
         var onCommandReturn: (() -> Void)?
+        var highlightQuery = ""
+        private var hasHighlights = false
         private weak var textView: NSTextView?
         private var lineMoveMonitor: Any?
         fileprivate var documentUndo: UndoManager?
@@ -366,6 +387,34 @@ struct PlainTextEditor: NSViewRepresentable {
             return false
         }
 
+        /// Marks every place the search shows, after clearing the last
+        /// marks. TextKit 2 is asked for its own rendering attributes:
+        /// reaching for the TextKit 1 layout manager would switch the view
+        /// back to the older engine for good.
+        func paintHighlights(in textView: NSTextView) {
+            let ranges = ScratchpadFolderSupport.highlightRanges(of: highlightQuery, in: textView.string)
+            guard hasHighlights || !ranges.isEmpty else { return }
+            hasHighlights = !ranges.isEmpty
+            let color = PlainTextEditor.highlightColor
+            if let layout = textView.textLayoutManager {
+                layout.removeRenderingAttribute(.backgroundColor, for: layout.documentRange)
+                guard let content = layout.textContentManager else { return }
+                let start = layout.documentRange.location
+                for range in ranges {
+                    guard let from = content.location(start, offsetBy: range.location),
+                          let to = content.location(from, offsetBy: range.length),
+                          let textRange = NSTextRange(location: from, end: to) else { continue }
+                    layout.addRenderingAttribute(.backgroundColor, value: color, for: textRange)
+                }
+            } else if let layout = textView.layoutManager {
+                let whole = NSRange(location: 0, length: (textView.string as NSString).length)
+                layout.removeTemporaryAttribute(.backgroundColor, forCharacterRange: whole)
+                for range in ranges {
+                    layout.addTemporaryAttribute(.backgroundColor, value: color, forCharacterRange: range)
+                }
+            }
+        }
+
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             publishEdit(in: textView)
@@ -373,6 +422,8 @@ struct PlainTextEditor: NSViewRepresentable {
 
         fileprivate func publishEdit(in textView: NSTextView) {
             guard !isApplyingExternalText else { return }
+            // Typing moves what was found: the marks follow the text.
+            if hasHighlights || !highlightQuery.isEmpty { paintHighlights(in: textView) }
             let current = textView.string
             if !matches(current, text.wrappedValue) {
                 isPublishingEdit = true

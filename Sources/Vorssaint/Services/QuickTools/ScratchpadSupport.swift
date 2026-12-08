@@ -1120,20 +1120,82 @@ enum ScratchpadFolderSupport {
         guard !needle.isEmpty else { return nil }
         for line in text.split(whereSeparator: \.isNewline) where fold(String(line)).contains(needle) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            return trimmed.count > limit ? String(trimmed.prefix(limit - 1)) + "…" : trimmed
+            guard trimmed.count > limit else { return trimmed }
+            // A long line is cut around what answered, not after its start,
+            // so the row still shows the words that were searched for.
+            let hit = highlightRanges(of: query, in: trimmed, limit: 1).first
+                .flatMap { Range($0, in: trimmed) }
+            let offset = hit.map { trimmed.distance(from: trimmed.startIndex, to: $0.lowerBound) } ?? 0
+            let start = offset + needle.count < limit - 1 ? 0 : max(0, offset - limit / 4)
+            guard start > 0 else { return String(trimmed.prefix(limit - 1)) + "…" }
+            let rest = trimmed.dropFirst(start)
+            return rest.count > limit - 1 ? "…" + rest.prefix(limit - 2) + "…" : "…" + rest
         }
         return nil
     }
 
-    static func hangulInitials(of text: String) -> String {
-        let consonants: [Character] = ["ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ",
-                                       "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"]
-        var result = ""
-        for scalar in text.precomposedStringWithCanonicalMapping.unicodeScalars
-        where (0xAC00...0xD7A3).contains(scalar.value) {
-            result.append(consonants[Int((scalar.value - 0xAC00) / 588)])
+    /// Where a search shows in a memo's name or text, as UTF-16 ranges the
+    /// views paint: in order, apart, and as the sidebar matched it (case,
+    /// accents, width and Unicode normalization aside). With `initials`, a
+    /// search of only Hangul initials (ㅈㅂㄱ) marks the syllables it stands
+    /// for, which is how a name answers it; a text does not, since a single
+    /// initial would mark most of it.
+    static func highlightRanges(of query: String, in text: String,
+                                initials: Bool = false, limit: Int = 1_000) -> [NSRange] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty, !text.isEmpty, limit > 0 else { return [] }
+        let haystack = text as NSString
+        var found: [NSRange] = []
+        var location = 0
+        while found.count < limit, location < haystack.length {
+            let hit = haystack.range(of: needle,
+                                     options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+                                     range: NSRange(location: location, length: haystack.length - location))
+            guard hit.location != NSNotFound, hit.length > 0 else { break }
+            found.append(hit)
+            location = NSMaxRange(hit)
         }
-        return result
+        guard initials, found.count < limit,
+              needle.unicodeScalars.allSatisfy({ (0x3131...0x314E).contains($0.value) })
+        else { return found }
+        let runs = initialRuns(of: Array(needle), in: haystack, limit: limit - found.count)
+            .filter { run in !found.contains { NSIntersectionRange($0, run).length > 0 } }
+        return (found + runs).sorted { $0.location < $1.location }
+    }
+
+    /// The syllables a run of initials stands for. As in `hangulInitials`,
+    /// whatever is not a syllable sits between them unseen.
+    private static func initialRuns(of wanted: [Character], in text: NSString, limit: Int) -> [NSRange] {
+        var syllables: [(initial: Character, range: NSRange)] = []
+        text.enumerateSubstrings(in: NSRange(location: 0, length: text.length),
+                                 options: .byComposedCharacterSequences) { piece, range, _, _ in
+            guard let scalar = piece?.precomposedStringWithCanonicalMapping.unicodeScalars.first,
+                  let initial = initial(of: scalar) else { return }
+            syllables.append((initial, range))
+        }
+        var runs: [NSRange] = []
+        var index = 0
+        while index + wanted.count <= syllables.count, runs.count < limit {
+            if (0..<wanted.count).allSatisfy({ syllables[index + $0].initial == wanted[$0] }) {
+                runs.append(NSUnionRange(syllables[index].range, syllables[index + wanted.count - 1].range))
+                index += wanted.count
+            } else {
+                index += 1
+            }
+        }
+        return runs
+    }
+
+    private static let consonants: [Character] = ["ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ",
+                                                  "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"]
+
+    private static func initial(of scalar: Unicode.Scalar) -> Character? {
+        guard (0xAC00...0xD7A3).contains(scalar.value) else { return nil }
+        return consonants[Int((scalar.value - 0xAC00) / 588)]
+    }
+
+    static func hangulInitials(of text: String) -> String {
+        String(text.precomposedStringWithCanonicalMapping.unicodeScalars.compactMap(initial(of:)))
     }
 
     private static func fold(_ text: String) -> String {

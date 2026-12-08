@@ -2085,7 +2085,7 @@ enum CommandBarCatalog {
                            line ?? ""].joined(separator: " "),
                 icon: .symbol("note.text"),
                 countsUsage: false,
-                run: { _ in afterBeat { ScratchpadService.shared.open(padID: pad.id) } })
+                run: { _ in afterBeat { ScratchpadService.shared.open(padID: pad.id, query: trimmed) } })
         }
     }
 
