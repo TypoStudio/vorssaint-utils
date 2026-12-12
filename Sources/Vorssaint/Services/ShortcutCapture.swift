@@ -41,5 +41,10 @@ enum ShortcutCapture {
         isCapturing = false
         AppSwitcher.shared.setCapturingShortcut(false)
         FeatureRuntime.shared.sync(GlobalShortcutRole.featuresToSilenceWhileRecording)
+        onEnd?()
     }
+
+    /// Keys that belong to no hub feature, which the runtime above does not
+    /// bring back: the menu bar panel's.
+    static var onEnd: (() -> Void)?
 }

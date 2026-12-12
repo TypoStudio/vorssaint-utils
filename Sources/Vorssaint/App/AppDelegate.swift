@@ -185,6 +185,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         SystemShortcutTakeover.recoverIfNeeded(keeping: AppSwitcher.launchTakeoverIDs())
         HotkeyManager.shared.onActivate = { KeepAwakeManager.shared.toggle() }
         HotkeyManager.shared.syncWithPreferences()
+        MenuPanelShortcut.shared.onPress = { [weak self] in self?.toggleMainPopover() }
+        MenuPanelShortcut.shared.syncWithPreferences()
+        ShortcutCapture.onEnd = { MenuPanelShortcut.shared.syncWithPreferences() }
 
         KeepAwakeManager.shared.recoverIfNeeded {
             KeepAwakeManager.shared.activateOnLaunchIfNeeded()

@@ -47,6 +47,8 @@ enum DefaultsKey {
     static let hotkeyEnabled = "hotkeyEnabled"
     static let launchAtLoginWanted = "launchAtLoginWanted"  // the user's choice; the system record can be lost
     static let keepAwakeShortcut = "keepAwakeShortcut"    // GlobalShortcut storage value
+    static let menuPanelShortcutEnabled = "menuPanelShortcutEnabled"
+    static let menuPanelShortcut = "menuPanelShortcut"    // GlobalShortcut storage value
     static let keepAwakeIconTint = "keepAwakeIconTint"    // KeepAwakeIconTint.rawValue
     static let keepAwakeActiveIcon = "keepAwakeActiveIcon" // KeepAwakeActiveIcon.rawValue
     static let showCountdown = "showCountdownInMenuBar"
@@ -1317,6 +1319,8 @@ enum Defaults {
         DefaultsKey.hotkeyEnabled: true,
         DefaultsKey.launchAtLoginWanted: false,
         DefaultsKey.keepAwakeShortcut: "control+option+command:40",
+        DefaultsKey.menuPanelShortcutEnabled: false,
+        DefaultsKey.menuPanelShortcut: "control+option+command:0", // MenuPanelShortcut.defaultShortcut, ⌃⌥⌘A
         DefaultsKey.keepAwakeIconTint: KeepAwakeIconTint.orange.rawValue,
         DefaultsKey.keepAwakeActiveIcon: KeepAwakeActiveIcon.vorssaint.rawValue,
         DefaultsKey.showCountdown: false,

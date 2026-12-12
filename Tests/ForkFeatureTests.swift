@@ -13,6 +13,17 @@ enum ForkFeatureTests {
             suite.expect(condition, message(), file: file, line: line)
         }
 
+        // MARK: Menu bar panel shortcut
+
+        let panelKey = (Defaults.registeredDefaults[DefaultsKey.menuPanelShortcut] as? String)
+            .flatMap(GlobalShortcut.init(storageValue:))
+        expect(panelKey?.keyCode == 0 && panelKey?.modifiers == [.control, .option, .command],
+               "the menu bar panel's key starts as control-option-command-A")
+        expect(Defaults.registeredDefaults[DefaultsKey.menuPanelShortcutEnabled] as? Bool == false,
+               "and stays off until it is turned on, so an update takes no key")
+        expect(!GlobalShortcutRole.allCases.contains { $0.defaultShortcut == panelKey },
+               "no other shortcut starts on the same combination")
+
         // MARK: Command bar generators
 
         func generated(_ input: String) -> CommandBarGenerator.Result? {

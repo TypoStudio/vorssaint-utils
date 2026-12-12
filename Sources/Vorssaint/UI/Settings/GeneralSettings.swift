@@ -31,6 +31,9 @@ struct GeneralSettings: View {
                 if AppFeature.keepAwake.isAvailable {
                     shortcutCard
                 }
+                // The panel is always there, so its key is offered whatever
+                // features are installed.
+                SettingsCard { MenuPanelShortcutRow() }
                 feedbackCard
             }
             .frame(maxWidth: 760)
