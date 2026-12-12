@@ -1166,31 +1166,42 @@ struct SecureInputRow: View {
         case typing
         /// The switcher's shortcuts, which macOS's own switcher then answers.
         case switcher
+        /// A feature that words its own captions: held (with the app's name),
+        /// unattributed and unidentified, as for the cases above.
+        case captions(held: String, unattributed: String, unidentified: String)
     }
 
     var blocking: Blocked = .typing
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var monitor = SecureInputMonitor.shared
 
+    private var captions: (held: String, unattributed: String, unidentified: String) {
+        switch blocking {
+        case .typing:
+            return (l10n.s.secureInputHeldFormat, l10n.s.secureInputUnattributed, l10n.s.secureInputUnidentified)
+        case .switcher:
+            return (l10n.s.secureInputSwitcherHeldFormat, l10n.s.secureInputSwitcherUnattributed,
+                    l10n.s.secureInputSwitcherUnidentified)
+        case .captions(let held, let unattributed, let unidentified):
+            return (held, unattributed, unidentified)
+        }
+    }
+
     var body: some View {
-        let switcher = blocking == .switcher
         switch monitor.holder {
         case .off:
             EmptyView()
         case .app(let name, _):
-            row(caption: String(format: switcher ? l10n.s.secureInputSwitcherHeldFormat
-                                                 : l10n.s.secureInputHeldFormat, name)) {
+            row(caption: String(format: captions.held, name)) {
                 Button(String(format: l10n.s.secureInputRevealFormat, name)) {
                     monitor.revealHolder()
                 }
                 .controlSize(.small)
             }
         case .unattributed:
-            row(caption: switcher ? l10n.s.secureInputSwitcherUnattributed
-                                  : l10n.s.secureInputUnattributed) { EmptyView() }
+            row(caption: captions.unattributed) { EmptyView() }
         case .unknown:
-            row(caption: switcher ? l10n.s.secureInputSwitcherUnidentified
-                                  : l10n.s.secureInputUnidentified) { EmptyView() }
+            row(caption: captions.unidentified) { EmptyView() }
         }
     }
 

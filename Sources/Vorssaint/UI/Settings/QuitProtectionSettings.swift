@@ -9,6 +9,7 @@ struct QuitProtectionSettings: View {
     @ObservedObject private var service = QuitProtectionService.shared
 
     @AppStorage(DefaultsKey.quitProtectionQuitEnabled) private var quitEnabled = false
+    @ObservedObject private var secureInput = SecureInputMonitor.shared
     @AppStorage(DefaultsKey.quitProtectionQuitMode) private var quitMode = QuitProtectionMode.hold.rawValue
     @AppStorage(DefaultsKey.quitProtectionQuitHoldDurationMs) private var quitHoldDuration = QuitProtectionSupport.defaultHoldDurationMilliseconds
     @AppStorage(DefaultsKey.quitProtectionQuitDoubleIntervalMs) private var quitDoubleInterval = QuitProtectionSupport.defaultDoublePressIntervalMilliseconds
@@ -63,8 +64,19 @@ struct QuitProtectionSettings: View {
                     PermissionRow(kind: .accessibility)
                 }
             }
+
+            // While Secure Input is on, macOS hides the keys from the tap and
+            // ⌘Q quits at once, which otherwise looks like a broken feature.
+            if (quitEnabled || closeEnabled) && secureInput.holder != .off {
+                Section {
+                    SecureInputRow(blocking: .captions(held: strings.secureInputHeldFormat,
+                                                       unattributed: strings.secureInputUnattributed,
+                                                       unidentified: strings.secureInputUnidentified))
+                }
+            }
         }
         .formStyle(.grouped)
+        .observesSecureInput(isActive: quitEnabled || closeEnabled)
         .sheet(item: $pickerShortcut) { shortcut in
             AppPickerView(onCancel: { pickerShortcut = nil }, onSelect: { url in
                 pickerShortcut = nil
