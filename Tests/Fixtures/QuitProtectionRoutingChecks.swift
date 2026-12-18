@@ -190,6 +190,39 @@ extension QuitProtectionRoutingContract.QuitProtectionService {
         }
         defaults.set("hold", forKey: DefaultsKey.quitProtectionQuitMode)
 
+        // A tap ends long before any hold or second key could, and the HUD it
+        // raised would vanish with it. The instruction stays up to be read,
+        // whichever key is let go first; "press again" does not outlive the
+        // press it counts from, and Escape still clears everything.
+        for mode in QuitProtectionMode.allCases {
+            defaults.set(mode.rawValue, forKey: DefaultsKey.quitProtectionQuitMode)
+            let lingers = mode != .doublePress
+            for commandFirst in [false, true] {
+                Contract.NSRunningApplication.terminated = []
+                send(12)
+                if commandFirst {
+                    send(55, .flagsChanged, flags: [])
+                    send(12, .keyUp, flags: [])
+                } else {
+                    send(12, .keyUp)
+                    send(55, .flagsChanged, flags: [])
+                }
+                suite.expect(service.pending == nil && !service.hud.visible
+                             && service.hud.lingering == lingers
+                             && Contract.NSRunningApplication.terminated.isEmpty,
+                             "a quick \(mode.rawValue) tap \(lingers ? "leaves" : "does not leave") its instruction up"
+                             + (commandFirst ? " when Command is let go first" : ""))
+                service.hud.hide()
+            }
+            send(12)
+            send(53)
+            suite.expect(service.pending == nil && !service.hud.visible && !service.hud.lingering,
+                         "Escape takes a \(mode.rawValue) confirmation down without leaving its hint")
+            send(12, .keyUp)
+            send(55, .flagsChanged, flags: [])
+        }
+        defaults.set("hold", forKey: DefaultsKey.quitProtectionQuitMode)
+
         // Command-period follows the active keyboard layout, not the US
         // period key's physical position.
         Contract.GlobalShortcut.keyLabels[47] = ";"

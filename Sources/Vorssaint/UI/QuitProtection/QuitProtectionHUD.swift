@@ -9,8 +9,12 @@ import QuartzCore
 final class QuitProtectionHUD {
     private static let minimumSize = CGSize(width: 300, height: 48)
     private static let textInset: CGFloat = 12
+    /// How long the instruction stays up after the press that raised it was
+    /// let go. A tap of ⌘Q lasts well under 100 ms, too short to read.
+    static let lingerDuration: TimeInterval = 1.5
     private var size = QuitProtectionHUD.minimumSize
     private var panel: NSPanel?
+    private var pendingHide: DispatchWorkItem?
 
     /// The confirmation lines are localized and formatted with the shortcut
     /// symbol, so their rendered width is only known at show time. The widest
@@ -26,6 +30,7 @@ final class QuitProtectionHUD {
     /// confirmation cannot land on a different display than what it confirms.
     func show(title: String, detail: String, on screen: NSScreen? = nil,
               holdDeadline: Date? = nil) {
+        cancelPendingHide()
         if panel == nil {
             let panel = OverlayPanel(contentRect: CGRect(origin: .zero, size: size),
                                      styleMask: [.borderless, .nonactivatingPanel],
@@ -61,8 +66,39 @@ final class QuitProtectionHUD {
     }
 
     func hide() {
+        cancelPendingHide()
         (panel?.contentView as? ContentView)?.stopProgress()
         panel?.orderOut(nil)
+    }
+
+    /// Keeps the instruction on screen a little longer once the press it
+    /// answered is over, so a quick tap still learns how to quit. The progress
+    /// bar goes, since nothing is being held any more, and the panel shrinks
+    /// back to the text alone on the display it was already on.
+    func linger(for duration: TimeInterval = QuitProtectionHUD.lingerDuration) {
+        guard let panel, panel.isVisible,
+              let content = panel.contentView as? ContentView else {
+            hide()
+            return
+        }
+        content.stopProgress()
+        content.needsLayout = true
+        content.needsDisplay = true
+        size = Self.fittingSize(content)
+        panel.setContentSize(size)
+        positionPanel(on: panel.screen)
+        content.layoutSubtreeIfNeeded()
+        panel.display()
+
+        cancelPendingHide()
+        let work = DispatchWorkItem { [weak self] in self?.hide() }
+        pendingHide = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: work)
+    }
+
+    private func cancelPendingHide() {
+        pendingHide?.cancel()
+        pendingHide = nil
     }
 
     private func positionPanel(on preferredScreen: NSScreen?) {

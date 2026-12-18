@@ -55,11 +55,22 @@ enum QuitProtectionRoutingContract {
         let notificationCenter = NotificationCenter()
         var frontmostApplication: NSRunningApplication? { NSRunningApplication(processIdentifier: 100) }
     }
+    /// `visible` is a confirmation being asked for; `lingering` is only its
+    /// instruction left up after the press ended.
     final class QuitProtectionHUD {
         private(set) var visible = false
+        private(set) var lingering = false
         func show(title: String, detail: String, holdDeadline: Date? = nil, on screen: NSScreen? = nil) {
             visible = true
+            lingering = false
         }
-        func hide() { visible = false }
+        func hide() {
+            visible = false
+            lingering = false
+        }
+        func linger() {
+            lingering = visible
+            visible = false
+        }
     }
 }

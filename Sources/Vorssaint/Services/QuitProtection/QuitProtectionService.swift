@@ -403,25 +403,23 @@ final class QuitProtectionService: ObservableObject {
         }
 
         switch pending.mode {
-        case .hold:
-            cancelPending()
+        case .hold, .extraModifier:
+            cancelPending(leavingHint: true)
             return nil
 
         case .doublePress:
-            return nil
-
-        case .extraModifier:
-            cancelPending()
             return nil
         }
     }
 
     private func handleFlagsChanged(_ event: CGEvent) {
-        guard pending != nil else { return }
+        guard let pending else { return }
         let flags = event.flags
         let commandHeld = flags.contains(.maskCommand)
         if !commandHeld {
-            cancelPending()
+            // "Press again" would be wrong once the first press is forgotten;
+            // "hold" and "use ⇧⌘Q" still tell the next attempt what to do.
+            cancelPending(leavingHint: pending.mode != .doublePress)
         }
     }
 
@@ -502,13 +500,20 @@ final class QuitProtectionService: ObservableObject {
                 switcherSessionGeneration: generation)
     }
 
-    private func cancelPending() {
+    /// `leavingHint` is for a press let go before it confirmed anything: the
+    /// confirmation is over, but its instruction stays up long enough to read.
+    /// Every other cancellation takes the HUD down at once.
+    private func cancelPending(leavingHint: Bool = false) {
         holdTimer?.invalidate()
         holdTimer = nil
         pendingExpiry?.cancel()
         pendingExpiry = nil
         pending = nil
-        hideHUD()
+        if leavingHint {
+            hud.linger()
+        } else {
+            hideHUD()
+        }
     }
 
     // MARK: Preferences and presentation
