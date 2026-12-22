@@ -8,6 +8,9 @@ struct MenuPanelShortcutStrings {
     static func localized(_ language: AppLanguage) -> MenuPanelShortcutStrings {
         switch language {
         case .enUS: return .init(title: "Open menu bar panel", caption: "Opens or closes Vorssaint’s menu bar panel from anywhere.")
+        case .nl: return .init(title: "Open menubalkpaneel", caption: "Opent of sluit het menubalkpaneel van Vorssaint vanaf elke plek.")
+        case .ca: return .init(title: "Obre el tauler de la barra de menús", caption: "Obre o tanca el tauler del Vorssaint a la barra de menús des de qualsevol lloc.")
+        case .cs: return .init(title: "Otevřít panel v řádku nabídek", caption: "Otevře nebo zavře panel Vorssaint v řádku nabídek odkudkoli.")
         case .ptBR: return .init(title: "Abrir painel da barra de menus", caption: "Abre ou fecha o painel do Vorssaint na barra de menus de qualquer lugar.")
         case .tr: return .init(title: "Menü çubuğu panelini aç", caption: "Vorssaint’in menü çubuğu panelini her yerden açar veya kapatır.")
         case .ru: return .init(title: "Открыть панель в строке меню", caption: "Открывает или закрывает панель Vorssaint в строке меню откуда угодно.")

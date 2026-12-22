@@ -777,7 +777,19 @@ struct ClipboardFeatureStrings {
         showSourceAppIconsInList: "Toon symbolen van bronapps in lijstweergave",
         addNote: "Voeg beschrijving toe…",
         editNote: "Wijzig beschrijving…",
-        noteTitle: "Beschrijving"
+        noteTitle: "Beschrijving",
+        snippetsTitle: "Tekstfragmenten",
+        snippetsCaption: "Tekst die je bewust bewaart. Je vindt die op naam of inhoud wanneer je in de geschiedenis zoekt.",
+        snippetsManage: "Beheer",
+        snippetsCountLabel: "Bewaard",
+        snippetsAdd: "Voeg fragment toe",
+        snippetsRemove: "Verwijder het fragment",
+        snippetsLabel: "Label",
+        snippetsValue: "Tekst om te plakken",
+        snippetsUntitled: "Naamloos",
+        snippetsEmpty: "Kies links een fragment of voeg er een toe.",
+        addToSnippets: "Voeg toe aan tekstfragmenten",
+        removeFromSnippets: "Verwijder uit tekstfragmenten"
     )
 
     static let ptBR = ClipboardFeatureStrings(
@@ -1195,7 +1207,19 @@ struct ClipboardFeatureStrings {
         showSourceAppIconsInList: "Mostra les icones de les apps d’origen a la vista de llista",
         addNote: "Afegeix una descripció…",
         editNote: "Edita la descripció…",
-        noteTitle: "Descripció"
+        noteTitle: "Descripció",
+        snippetsTitle: "Fragments",
+        snippetsCaption: "Textos que deses expressament. Els trobes pel nom o pel contingut quan cerques a l’historial.",
+        snippetsManage: "Gestiona",
+        snippetsCountLabel: "Desats",
+        snippetsAdd: "Afegeix un fragment",
+        snippetsRemove: "Elimina el fragment",
+        snippetsLabel: "Etiqueta",
+        snippetsValue: "Text per enganxar",
+        snippetsUntitled: "Sense títol",
+        snippetsEmpty: "Tria un fragment a l’esquerra o afegeix-ne un.",
+        addToSnippets: "Afegeix als fragments",
+        removeFromSnippets: "Elimina dels fragments"
     )
 
     static let sk = ClipboardFeatureStrings(
@@ -1355,7 +1379,19 @@ struct ClipboardFeatureStrings {
         showSourceAppIconsInList: "Zobrazit ikony zdrojových aplikací v seznamu",
         addNote: "Přidat popis…",
         editNote: "Upravit popis…",
-        noteTitle: "Popis"
+        noteTitle: "Popis",
+        snippetsTitle: "Fragmenty",
+        snippetsCaption: "Texty, které si záměrně necháváte. Při hledání v historii je najdete podle názvu i obsahu.",
+        snippetsManage: "Spravovat",
+        snippetsCountLabel: "Uloženo",
+        snippetsAdd: "Přidat fragment",
+        snippetsRemove: "Odebrat fragment",
+        snippetsLabel: "Název",
+        snippetsValue: "Text ke vložení",
+        snippetsUntitled: "Bez názvu",
+        snippetsEmpty: "Vyberte fragment vlevo nebo přidejte nový.",
+        addToSnippets: "Přidat do fragmentů",
+        removeFromSnippets: "Odebrat z fragmentů"
     )
 
     static let de = ClipboardFeatureStrings(

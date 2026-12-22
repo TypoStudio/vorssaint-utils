@@ -190,7 +190,14 @@ extension ScratchpadFeatureStrings {
         markCode: "Code",
         markLink: "Link",
         formatMarks: "Opmaak",
-        textSize: "Tekstgrootte"
+        textSize: "Tekstgrootte",
+        memoFolder: "Notitiemap",
+        memoFolderCaption: "Bewaar elke notitie als tekstbestand in een map naar keuze. Het kladblok toont alle notities uit de map in een navigatiekolom en de Opdrachtenbalk doorzoekt ze.",
+        chooseFolder: "Kies map…",
+        useTabs: "Gebruik tabbladen",
+        searchMemos: "Zoek in notities",
+        revealInFinder: "Toon in Finder",
+        noMemos: "Geen notities"
     )
 
     static let ptBR = ScratchpadFeatureStrings(
@@ -464,7 +471,14 @@ extension ScratchpadFeatureStrings {
         markCode: "Codi",
         markLink: "Enllaç",
         formatMarks: "Format",
-        textSize: "Mida del text"
+        textSize: "Mida del text",
+        memoFolder: "Carpeta de notes",
+        memoFolderCaption: "Desa cada nota com un arxiu de text en una carpeta que triïs. El bloc les mostra totes en una barra lateral, tantes com n’hi hagi a la carpeta, i la Barra d’ordres hi cerca.",
+        chooseFolder: "Tria una carpeta…",
+        useTabs: "Fes servir pestanyes",
+        searchMemos: "Cerca notes",
+        revealInFinder: "Mostra al Finder",
+        noMemos: "No hi ha notes"
     )
 
     static let sk = ScratchpadFeatureStrings(
@@ -569,7 +583,14 @@ extension ScratchpadFeatureStrings {
         markCode: "Kód",
         markLink: "Odkaz",
         formatMarks: "Formátování",
-        textSize: "Velikost textu"
+        textSize: "Velikost textu",
+        memoFolder: "Složka poznámek",
+        memoFolderCaption: "Každou poznámku uchovávejte jako textový soubor ve zvolené složce. Blok je zobrazí v postranním panelu, kolik jich složka obsahuje, a Příkazová lišta v nich hledá.",
+        chooseFolder: "Vybrat složku…",
+        useTabs: "Použít karty",
+        searchMemos: "Hledat v poznámkách",
+        revealInFinder: "Zobrazit ve Finderu",
+        noMemos: "Žádné poznámky"
     )
 
     static let de = ScratchpadFeatureStrings(

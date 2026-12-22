@@ -16,7 +16,9 @@ enum ClipboardPlainPasteTests {
         }
     }
     @resultBuilder enum MenuBuilder {
-        static func buildBlock(_ items: Item...) -> [Item] { items }
+        static func buildExpression(_ item: Item) -> [Item] { [item] }
+        static func buildBlock(_ items: [Item]...) -> [Item] { items.flatMap { $0 } }
+        static func buildOptional(_ items: [Item]?) -> [Item] { items ?? [] }
     }
     struct Menu {
         enum Role { case destructive }
@@ -28,6 +30,7 @@ enum ClipboardPlainPasteTests {
         var s: Strings { Strings.localized(language) }
         var text: ClipboardFeatureStrings { FeatureStrings.clipboard(language) }
         let canReorderEntries = true
+        let isSavedAsSnippet = false
         func Button(_ title: String, role: Role? = nil, action: @escaping () -> Void) -> Item {
             Item(title: title, perform: action)
         }
@@ -179,6 +182,8 @@ extension ClipboardFeatureTests.QuickPasteHost {
     func copyOnlyQuickEntry(_ entry: ClipboardHistoryEntry) {}
     func previewQuickEntry(_ entry: ClipboardHistoryEntry) {}
     func togglePin(_ entry: ClipboardHistoryEntry) {}
+    func canSaveAsSnippet(_ entry: ClipboardHistoryEntry) -> Bool { entry.kind == .text }
+    func toggleSnippet(_ entry: ClipboardHistoryEntry) {}
     func promptNote(for entry: ClipboardHistoryEntry, in window: () -> NSWindow?) {}
     func canMove(_ entry: ClipboardHistoryEntry, _ direction: ClipboardPlainPasteTests.Menu.Move) -> Bool { true }
     func move(_ entry: ClipboardHistoryEntry, _ direction: ClipboardPlainPasteTests.Menu.Move) {}
